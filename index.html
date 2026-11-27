@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>LIFTR | Gym Rivals Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- 1. شاشة تسجيل الدخول / إنشاء الحساب -->
+    <div id="auth-screen" class="auth-container">
+        <div class="auth-brand">
+            <img src="1000235429.jpg" alt="LIFTR Logo" class="auth-logo" onerror="this.style.display='none'; document.getElementById('auth-fallback-logo').style.display='block';">
+            <h1 id="auth-fallback-logo" class="auth-logo-text" style="display:none;">LIFTR</h1>
+            <p class="auth-tagline">EARN YOUR RANK</p>
+        </div>
+
+        <div class="auth-card">
+            <h2 id="auth-title">تسجيل الدخول</h2>
+            
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+                <div class="form-group">
+                    <label class="form-label" for="auth-email">البريد الإلكتروني</label>
+                    <input type="email" id="auth-email" class="form-control" placeholder="name@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="auth-password">كلمة المرور</label>
+                    <input type="password" id="auth-password" class="form-control" placeholder="••••••••" required minlength="6">
+                </div>
+
+                <div id="signup-fields" style="display: none;">
+                    <div class="form-group">
+                        <label class="form-label" for="auth-name">الاسم الشخصي</label>
+                        <input type="text" id="auth-name" class="form-control" placeholder="مثال: محمد علي">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="auth-gym">اسم الجيم (اختياري حالياً)</label>
+                        <input type="text" id="auth-gym" class="form-control" placeholder="مثال: One Fit GYM">
+                    </div>
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="btn-primary-block">دخول</button>
+            </form>
+
+            <div class="auth-divider">أو</div>
+
+            <button class="btn-google" onclick="handleGoogleLogin()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                </svg>
+                المتابعة باستخدام Google
+            </button>
+
+            <p class="auth-switch-text">
+                <span id="auth-switch-msg">ليس لديك حساب؟</span>
+                <a href="#" id="auth-switch-link" onclick="toggleAuthMode(event)">إنشاء حساب جديد</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- 2. التطبيق الأساسي -->
+    <div class="app-shell hidden" id="main-app-shell">
+        
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="brand-logo-container">
+                    <img src="1000235429.jpg" alt="LIFTR Logo" class="brand-logo" onerror="this.style.display='none'; document.getElementById('logo-fallback-text').style.display='inline-block';">
+                    <span id="logo-fallback-text" class="logo-fallback" style="display:none;">LIFTR</span>
+                </div>
+                <span class="gym-title" id="app-header-gym">جيمك</span>
+            </div>
+            <div class="header-actions">
+                <button class="header-icon-btn" id="bell-btn" aria-label="الإشعارات" onclick="openNotifications()">
+                    <span id="bell-dot" class="notification-dot hidden"></span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                </button>
+                <button class="header-icon-btn" onclick="handleLogout()" title="تسجيل الخروج">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF1744" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="app-toast" class="toast-box"></div>
+
+        <main class="app-content">
+            <div id="tab-leaderboard" class="animated-tab">
+                <div class="search-box">
+                    <input type="text" id="search-user-input" class="search-input" placeholder="ابحث عن منافس أو صديق..." oninput="handleSearch()">
+                    <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </div>
+                <div id="search-results" class="ranking-list hidden"></div>
+                <div id="leaderboard-main">
+                <div class="filter-carousel">
+                    <button class="chip-item active" onclick="filterMuscleGroup(this, 'all')">الكل</button>
+                    <button class="chip-item" onclick="filterMuscleGroup(this, 'arms')">ذراعين</button>
+                    <button class="chip-item" onclick="filterMuscleGroup(this, 'chest')">صدر</button>
+                    <button class="chip-item" onclick="filterMuscleGroup(this, 'back')">ظهر</button>
+                    <button class="chip-item" onclick="filterMuscleGroup(this, 'shoulders')">أكتاف</button>
+                    <button class="chip-item" onclick="filterMuscleGroup(this, 'legs')">أرجل</button>
+                </div>
+                <div class="exercise-carousel" id="exercises-carousel-container"></div>
+                <div class="target-banner">
+                    <div class="target-header">
+                        <span class="target-tag">🎯 المنافس المباشر</span>
+                        <span class="target-gap" id="target-gap-text">سجل رقمك الأول!</span>
+                    </div>
+                    <div class="target-title" id="target-banner-title">ترتيبك — لا يوجد منافسين حالياً</div>
+                    <div class="target-footer">
+                        <span class="target-weight-info" id="target-current-weight">لا يوجد أوزان مسجلة</span>
+                        <button class="btn-action-sm" onclick="switchTab('nav-rank', 'tab-record')">سجل الآن ⚔️</button>
+                    </div>
+                </div>
+                <div class="podium-container" id="podium-section"></div>
+                <div class="ranking-list" id="leaderboard-list-container"></div>
+                </div>
+            </div>
+
+            <div id="tab-feed" class="animated-tab hidden">
+                <div class="section-header"><h3>آخر نشاطات وبطولات الفرع 🔥</h3></div>
+                <div id="feed-empty-state" style="text-align:center; padding:60px 20px; color:var(--text-sub);">
+                    <h2 style="font-size: 40px; margin-bottom: 10px; opacity: 0.5;">📭</h2>
+                    <h3 style="font-size: 15px; color: var(--text-main); margin-bottom: 6px;">لا توجد نشاطات بعد</h3>
+                    <p style="font-size: 12px;">عندما تسجل أرقاماً قياسية، ستظهر هنا فوراً.</p>
+                </div>
+            </div>
+
+            <div id="tab-record" class="animated-tab hidden">
+                <div class="form-title-area">
+                    <h3>توثيق رقم قياسي جديد (PR)</h3>
+                    <p>ارفع فيديو التمرين لترتيب اسمك في قائمة أبطال الجيم</p>
+                </div>
+                <form onsubmit="handlePRSubmit(event)">
+                    <div class="form-group">
+                        <label class="form-label" for="pr-exercise-select">اختر التمرين</label>
+                        <select class="form-control" id="pr-exercise-select">
+                            <option value="1">ترايسبس بوش داون</option>
+                            <option value="2">بايسبس كيرل بار</option>
+                            <option value="3">Bench Press (بنش فلات)</option>
+                            <option value="4">سحب عالي (Lat Pulldown)</option>
+                            <option value="5">Squat (اسكوات)</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="pr-weight-input">الوزن (KG)</label>
+                            <input type="number" step="0.5" min="1" class="form-control" placeholder="مثال: 55" required id="pr-weight-input">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="pr-reps-input">التكرارات (Reps)</label>
+                            <input type="number" min="1" class="form-control" placeholder="مثال: 1" id="pr-reps-input" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">فيديو التوثيق</label>
+                        <input type="file" id="video-upload-input" accept="video/*" style="display: none;" onchange="handleVideoSelected(this)">
+                        <div class="upload-dropzone" id="upload-zone" onclick="triggerVideoUpload()">
+                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            <div class="upload-title" id="upload-status-title">اضغط لاختيار فيديو التمرين من المعرض</div>
+                            <div class="upload-subtitle">أقصى مدة: 30 ثانية • صيغة MP4 / MOV</div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary-block">إرسال الفيديو للتحقق والكابتن المراجع 🚀</button>
+                </form>
+            </div>
+
+            <div id="tab-challenges" class="animated-tab hidden">
+                <div class="section-header"><h3>التحديات المباشرة القائمة ⚔️</h3></div>
+                <div id="challenges-list"></div>
+                <div id="challenges-empty-state" style="text-align:center; padding:60px 20px; color:var(--text-sub);">
+                    <h2 style="font-size: 40px; margin-bottom: 10px; opacity: 0.5;">🛡️</h2>
+                    <h3 style="font-size: 15px; color: var(--text-main); margin-bottom: 6px;">التحديات جاية قريب 🔥</h3>
+                    <p style="font-size: 12px; line-height: 1.8;">قريباً تتحدى صاحبك: تحدد تمرين ووزن، وهو يقبل من الإشعارات، والأرقام الموثقة تحسم مين كسب.</p>
+                </div>
+            </div>
+
+            <div id="tab-admin" class="animated-tab hidden">
+                <div class="section-header"><h3>مراجعة الأرقام المستنية 🛡️</h3></div>
+                <button class="btn-edit-profile" onclick="closeAdminTab()" style="margin-bottom:12px;">← رجوع للبروفايل</button>
+                <div id="admin-queue"></div>
+            </div>
+
+            <div id="tab-profile" class="animated-tab hidden">
+                <div class="profile-header-card">
+                    <div class="profile-avatar-wrapper">
+                        <div class="profile-avatar-lg" id="profile-avatar-char">م</div>
+                        <button type="button" class="avatar-edit-btn" aria-label="تغيير الصورة" onclick="triggerAvatarPick()">📷</button>
+                        <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="onAvatarFilePicked(this)">
+                    </div>
+                    <div class="profile-title-area">
+                        <h3 class="profile-name" id="profile-name-text">مستخدم جديد <span class="verified-tag">✓ موثق</span></h3>
+                        <p class="profile-gym-tag" id="user-gym-name">📍 لم يتم تحديد الجيم</p>
+                        <p class="profile-bio" id="user-bio-text">لا يوجد بايو</p>
+                        <div class="profile-actions-row">
+                            <button class="btn-edit-profile" onclick="openEditProfileModal()">✏️ تعديل البروفايل والجيم</button>
+                            <button id="admin-open-btn" class="btn-edit-profile hidden" onclick="openAdminTab()">🛡️ مراجعة الأرقام</button>
+                        </div>
+                    </div>
+                    <div class="stats-grid social-stats">
+                        <div class="stat-card clickable" onclick="openFollowList(currentUser.id, 'followers')"><div class="val" id="followers-val">0</div><div class="lbl">متابعون</div></div>
+                        <div class="stat-card clickable" onclick="openFollowList(currentUser.id, 'following')"><div class="val" id="following-val">0</div><div class="lbl">يتابع</div></div>
+                        <div class="stat-card"><div class="val" id="profile-records-count">0</div><div class="lbl">إنجاز موثق</div></div>
+                    </div>
+                </div>
+                <div class="section-header"><h3>البيانات البدنية والخبرة 📏</h3></div>
+                <div class="fitness-body-grid">
+                    <div class="body-stat-item"><span class="label">وزن الجسم</span><span class="val" id="body-weight-val">غير محدد</span></div>
+                    <div class="body-stat-item"><span class="label">الطول</span><span class="val" id="body-height-val">غير محدد</span></div>
+                    <div class="body-stat-item"><span class="label">خبرة التمرين</span><span class="val" id="body-exp-val">غير محدد</span></div>
+                </div>
+                <div class="section-header" style="margin-top:20px;"><h3>سجل الأرقام القياسية الموثقة (PRs) 🏆</h3></div>
+                <div id="profile-pr-list"></div>
+            </div>
+        </main>
+
+        <!-- تعديل بيانات البروفايل -->
+        <div id="edit-profile-modal" class="modal-overlay hidden">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h4>تعديل بيانات البروفايل والخبرة</h4>
+                    <button class="modal-close" onclick="closeEditProfileModal()">✕</button>
+                </div>
+                <form onsubmit="saveProfileChanges(event)">
+                    <!-- ضفنا خانة الاسم هنا -->
+                    <div class="form-group"><label class="form-label">الاسم الشخصي</label><input type="text" id="edit-name-input" class="form-control" placeholder="اسمك" required></div>
+                    
+                    <div class="form-group"><label class="form-label">اسم الجيم الخاص بك</label><input type="text" id="edit-gym-input" class="form-control" placeholder="مثال: One Fit GYM"></div>
+                    <div class="form-group"><label class="form-label">البايو الخاص بك (Bio)</label><textarea id="edit-bio-input" class="form-control textarea-control" rows="2" placeholder="اكتب نبذة عنك..."></textarea></div>
+                    <div class="form-row">
+                        <div class="form-group"><label class="form-label">الوزن (kg)</label><input type="text" id="edit-weight-input" class="form-control" placeholder="مثال: 75"></div>
+                        <div class="form-group"><label class="form-label">الطول (cm)</label><input type="text" id="edit-height-input" class="form-control" placeholder="مثال: 175"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="edit-exp-select">خبرة التمرين</label>
+                        <select id="edit-exp-select" class="form-control">
+                            <option value="">غير محدد</option>
+                            <option value="beginner">مبتدئ</option>
+                            <option value="intermediate">متوسط</option>
+                            <option value="advanced">متقدم</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-primary-block">حفظ التغييرات 💾</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- قص صورة البروفايل -->
+        <div id="avatar-crop-modal" class="modal-overlay hidden">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h4>اضبط صورتك</h4>
+                    <button class="modal-close" onclick="closeAvatarCrop()">✕</button>
+                </div>
+                <p class="crop-hint">حرّك الصورة بصباعك، وكبّرها بالسلايدر</p>
+                <div class="crop-stage">
+                    <canvas id="avatar-crop-canvas" width="280" height="280"></canvas>
+                    <div class="crop-ring"></div>
+                </div>
+                <input type="range" id="avatar-zoom" class="crop-zoom" min="1" max="3" step="0.01" value="1" oninput="onAvatarZoom(this.value)">
+                <button id="avatar-save-btn" class="btn-primary-block" onclick="saveAvatar()">حفظ الصورة</button>
+            </div>
+        </div>
+
+        <!-- بروفايل شخص تاني -->
+        <div id="user-profile-modal" class="modal-overlay hidden">
+            <div class="modal-card modal-scroll">
+                <div class="modal-header">
+                    <h4>البروفايل</h4>
+                    <button class="modal-close" onclick="closeUserProfile()">✕</button>
+                </div>
+                <div id="user-profile-body"></div>
+            </div>
+        </div>
+
+        <!-- قايمة المتابعين / اللي بيتابعهم -->
+        <div id="follow-list-modal" class="modal-overlay hidden">
+            <div class="modal-card modal-scroll">
+                <div class="modal-header">
+                    <h4 id="follow-list-title">متابعون</h4>
+                    <button class="modal-close" onclick="closeFollowList()">✕</button>
+                </div>
+                <div id="follow-list-body"></div>
+            </div>
+        </div>
+
+        <!-- الإشعارات -->
+        <div id="notif-modal" class="modal-overlay hidden">
+            <div class="modal-card modal-scroll">
+                <div class="modal-header">
+                    <h4>الإشعارات 🔔</h4>
+                    <button class="modal-close" onclick="closeNotifications()">✕</button>
+                </div>
+                <div id="notif-list"></div>
+            </div>
+        </div>
+
+        <nav class="app-navbar">
+            <button id="nav-rank" class="nav-link active" onclick="switchTab('nav-rank', 'tab-leaderboard')"><span class="nav-icon">🏆</span><span class="nav-label">الترتيب</span></button>
+            <button id="nav-feed" class="nav-link" onclick="switchTab('nav-feed', 'tab-feed')"><span class="nav-icon">🔥</span><span class="nav-label">النشاطات</span></button>
+            <button class="nav-fab-btn" aria-label="تسجيل PR جديد" onclick="switchTab('nav-rank', 'tab-record')"><span class="fab-plus">+</span></button>
+            <button id="nav-challenges" class="nav-link" onclick="switchTab('nav-challenges', 'tab-challenges')"><span class="nav-icon">⚔️</span><span class="nav-label">تحديات</span></button>
+            <button id="nav-profile" class="nav-link" onclick="switchTab('nav-profile', 'tab-profile')"><span class="nav-icon blue-user-icon">👤</span><span class="nav-label">بروفايلي</span></button>
+        </nav>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      const supabaseUrl = 'https://vlbbazrjfdtsgktdqsrf.supabase.co'; // غير ده
+      const supabaseKey = 'sb_publishable_CJVpXtfypp4AMu97LB68Hg_X9ZioEOa'; // غير ده
+      const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+    </script>
+    <script src="script.js"></script>
+</body>
+</html>
