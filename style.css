@@ -1345,3 +1345,15 @@ a.video-box-mock:hover {
 
 #follow-btn-area .btn-follow-toggle { width: 100%; padding: 12px; border-radius: 14px; font-size: 13px; }
 .crop-zoom { direction: ltr; }
+
+/* اللوجو: نعرض نص LIFTR الأحمر بدل الصورة (الصورة مخفية) */
+.auth-logo,
+.brand-logo {
+    display: none !important;
+}
+#auth-fallback-logo {
+    display: block !important;
+}
+#logo-fallback-text {
+    display: inline-block !important;
+}
