@@ -786,7 +786,6 @@ async function loadFeed() {
                                 <div>
                                     <h4 class="author-name">
                                         ${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}
-                                        ${row.verification_status === 'approved' ? '' : `<span class="rec-status ${status.cls}">${status.text}</span>`}
                                     </h4>
                                     <p class="post-time">${escapeHtml(timeAgo(row.created_at))} • ${escapeHtml(profile.gym_name || 'بدون جيم')}</p>
                                 </div>
@@ -794,6 +793,7 @@ async function loadFeed() {
                         </div>
                         <p class="post-body">تم تسجيل رقم قياسي جديد في تمرين <strong>${escapeHtml(exerciseName)} (${escapeHtml(row.weight_kg)} KG × ${escapeHtml(row.reps)})</strong> 🚀💪</p>
                         ${videoBlock}
+                        <div class="post-status-row"><span class="rec-status ${status.cls}">${status.text}</span></div>
                     </div>`;
             })
             .join('');
