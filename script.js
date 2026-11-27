@@ -257,7 +257,7 @@ async function handleGoogleLogin() {
     try {
         const { error } = await supabaseClient.auth.signInWithOAuth({
             provider: 'google',
-            options: { redirectTo: appReturnUrl() }
+            options: { redirectTo: appReturnUrl(), queryParams: { prompt: 'select_account' } }
         });
         if (error) throw error;
     } catch (error) {
