@@ -699,9 +699,9 @@ async function renderProfilePRs() {
         }
 
         const statusLabel = {
-            approved: { text: '✓ معتمد', style: '' },
-            pending: { text: '⏳ قيد المراجعة', style: 'background: rgba(255,171,0,0.12); color: var(--warning); border-color: rgba(255,171,0,0.3);' },
-            rejected: { text: '✕ مرفوض', style: 'background: rgba(255,23,68,0.12); color: #FF1744; border-color: rgba(255,23,68,0.3);' }
+            approved: { text: 'معتمد', cls: 'ok' },
+            pending: { text: 'قيد المراجعة', cls: 'wait' },
+            rejected: { text: 'مرفوض', cls: 'no' }
         };
 
         container.innerHTML = data
@@ -714,7 +714,7 @@ async function renderProfilePRs() {
                             <div class="user-meta">
                                 <h4>
                                     ${escapeHtml(exerciseName)}
-                                    <span class="verified-tag" style="${status.style}">${status.text}</span>
+                                    <span class="rec-status ${status.cls}">${status.text}</span>
                                 </h4>
                                 <p>${escapeHtml(row.reps)} تكرار • ${escapeHtml(timeAgo(row.created_at))}</p>
                             </div>
@@ -757,9 +757,9 @@ async function loadFeed() {
         if (emptyState) emptyState.style.display = 'none';
 
         const statusLabel = {
-            approved: { text: '✓ معتمد', style: '' },
-            pending: { text: '⏳ قيد المراجعة', style: 'background: rgba(255,171,0,0.12); color: var(--warning); border-color: rgba(255,171,0,0.3);' },
-            rejected: { text: '✕ مرفوض', style: 'background: rgba(255,23,68,0.12); color: #FF1744; border-color: rgba(255,23,68,0.3);' }
+            approved: { text: 'معتمد', cls: 'ok' },
+            pending: { text: 'قيد المراجعة', cls: 'wait' },
+            rejected: { text: 'مرفوض', cls: 'no' }
         };
 
         const html = data
@@ -786,7 +786,7 @@ async function loadFeed() {
                                 <div>
                                     <h4 class="author-name">
                                         ${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}
-                                        ${row.verification_status === 'approved' ? '' : `<span class="verified-tag" style="${status.style}">${status.text}</span>`}
+                                        ${row.verification_status === 'approved' ? '' : `<span class="rec-status ${status.cls}">${status.text}</span>`}
                                     </h4>
                                     <p class="post-time">${escapeHtml(timeAgo(row.created_at))} • ${escapeHtml(profile.gym_name || 'بدون جيم')}</p>
                                 </div>
@@ -1574,7 +1574,9 @@ function showToast(msg, type = 'success') {
 // ==========================================
 // الزرار بيظهر للأدمن بس. الحماية الحقيقية في RLS مش في الإخفاء.
 function vBadge(p) {
-    return (p && p.is_verified) ? ' <span class="verified-tag">✓ موثق</span>' : '';
+    return (p && p.is_verified)
+        ? ' <span class="v-badge" title="حساب موثق" aria-label="حساب موثق"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="11" fill="#1D9BF0"/><path d="M7 12.5l3.3 3.3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+        : '';
 }
 
 function updateAdminUI() {
