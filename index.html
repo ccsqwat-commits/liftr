@@ -95,6 +95,7 @@
                 </div>
                 <div id="search-results" class="ranking-list hidden"></div>
                 <div id="leaderboard-main">
+                <div id="suggestions-box" class="hidden"></div>
                 <div class="filter-carousel">
                     <button class="chip-item active" onclick="filterMuscleGroup(this, 'all')">الكل</button>
                     <button class="chip-item" onclick="filterMuscleGroup(this, 'arms')">ذراعين</button>
@@ -192,7 +193,7 @@
                         <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="onAvatarFilePicked(this)">
                     </div>
                     <div class="profile-title-area">
-                        <h3 class="profile-name" id="profile-name-text">مستخدم جديد <span class="verified-tag">✓ موثق</span></h3>
+                        <h3 class="profile-name" id="profile-name-text">مستخدم جديد</h3>
                         <p class="profile-gym-tag" id="user-gym-name">📍 لم يتم تحديد الجيم</p>
                         <p class="profile-bio" id="user-bio-text">لا يوجد بايو</p>
                         <div class="profile-actions-row">
@@ -203,7 +204,7 @@
                     <div class="stats-grid social-stats">
                         <div class="stat-card clickable" onclick="openFollowList(currentUser.id, 'followers')"><div class="val" id="followers-val">0</div><div class="lbl">متابعون</div></div>
                         <div class="stat-card clickable" onclick="openFollowList(currentUser.id, 'following')"><div class="val" id="following-val">0</div><div class="lbl">يتابع</div></div>
-                        <div class="stat-card"><div class="val" id="profile-records-count">0</div><div class="lbl">إنجاز موثق</div></div>
+                        <div class="stat-card"><div class="val" id="profile-records-count">0</div><div class="lbl">إنجاز معتمد</div></div>
                     </div>
                 </div>
                 <div class="section-header"><h3>البيانات البدنية والخبرة 📏</h3></div>
@@ -212,7 +213,7 @@
                     <div class="body-stat-item"><span class="label">الطول</span><span class="val" id="body-height-val">غير محدد</span></div>
                     <div class="body-stat-item"><span class="label">خبرة التمرين</span><span class="val" id="body-exp-val">غير محدد</span></div>
                 </div>
-                <div class="section-header" style="margin-top:20px;"><h3>سجل الأرقام القياسية الموثقة (PRs) 🏆</h3></div>
+                <div class="section-header" style="margin-top:20px;"><h3>سجل الأرقام القياسية المعتمدة (PRs) 🏆</h3></div>
                 <div id="profile-pr-list"></div>
             </div>
         </main>
@@ -266,11 +267,11 @@
         </div>
 
         <!-- بروفايل شخص تاني -->
-        <div id="user-profile-modal" class="modal-overlay hidden">
+        <div id="user-profile-modal" class="modal-overlay full-page hidden">
             <div class="modal-card modal-scroll">
                 <div class="modal-header">
+                    <button class="modal-back" onclick="closeUserProfile()">→ رجوع</button>
                     <h4>البروفايل</h4>
-                    <button class="modal-close" onclick="closeUserProfile()">✕</button>
                 </div>
                 <div id="user-profile-body"></div>
             </div>
