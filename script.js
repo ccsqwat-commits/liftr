@@ -151,6 +151,7 @@ async function enterApp() {
         renderExerciseCarousel('all');
         await Promise.all([loadProfile(), loadFeed(), loadChallenges()]);
         if (currentSelectedExerciseId) await loadLeaderboard(currentSelectedExerciseId);
+        loadSuggestions();
         setupAvatarCropEvents();
         startBell();
     } catch (err) {
@@ -399,7 +400,7 @@ async function loadLeaderboard(exerciseId) {
         // بنجيب الأرقام الموثقة للتمرين، وكل رقم معاه صاحب البروفايل
         const { data, error } = await supabaseClient
             .from('records')
-            .select('id,user_id,weight_kg,reps,created_at,profiles!records_user_id_fkey(full_name,gym_name,avatar_url)')
+            .select('id,user_id,weight_kg,reps,created_at,profiles!records_user_id_fkey(full_name, is_verified,gym_name,avatar_url)')
             .eq('exercise_id', exerciseId)
             .eq('verification_status', 'approved')
             .order('weight_kg', { ascending: false })
@@ -437,7 +438,7 @@ async function loadLeaderboard(exerciseId) {
                 return `
                     <div class="podium-card rank-${rank}" onclick="openUserProfile('${escapeHtml(row.user_id)}')">
                         <div class="podium-avatar">${avatarInner(profile.avatar_url, profile.full_name)}</div>
-                        <div class="podium-name">${escapeHtml(profile.full_name || 'عضو')}</div>
+                        <div class="podium-name">${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}</div>
                         <div class="podium-score">${escapeHtml(row.weight_kg)}</div>
                         <div class="podium-unit">كجم × ${escapeHtml(row.reps)}</div>
                     </div>`;
@@ -458,7 +459,7 @@ async function loadLeaderboard(exerciseId) {
                                 <div class="rank-badge">${rank}</div>
                                 <div class="mini-avatar">${avatarInner(profile.avatar_url, profile.full_name)}</div>
                                 <div class="user-meta">
-                                    <h4>${escapeHtml(profile.full_name || 'عضو')}</h4>
+                                    <h4>${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}</h4>
                                     <p>${escapeHtml(profile.gym_name || 'بدون جيم')} • ${escapeHtml(row.reps)} تكرار</p>
                                 </div>
                             </div>
@@ -505,7 +506,7 @@ async function loadLeaderboard(exerciseId) {
 async function loadProfile() {
     const { data, error } = await supabaseClient
         .from('profiles')
-        .select('id, full_name, gym_name, bio, body_weight, height, training_experience, avatar_url, role')
+        .select('id, full_name, is_verified, gym_name, bio, body_weight, height, training_experience, avatar_url, role')
         .eq('id', currentUser.id)
         .maybeSingle();
 
@@ -576,7 +577,7 @@ function updateProfileUI() {
     const name = userProfile.full_name || (currentUser.email || 'عضو').split('@')[0];
 
     document.getElementById('profile-name-text').innerHTML =
-        `${escapeHtml(name)} <span class="verified-tag">✓ موثق</span>`;
+        `${escapeHtml(name)}${vBadge(userProfile)}`;
     document.getElementById('profile-avatar-char').innerHTML = avatarInner(userProfile.avatar_url, name);
 
     document.getElementById('app-header-gym').innerText = userProfile.gym_name || 'جيمك';
@@ -698,7 +699,7 @@ async function renderProfilePRs() {
         }
 
         const statusLabel = {
-            approved: { text: '✓ موثق', style: '' },
+            approved: { text: '✓ معتمد', style: '' },
             pending: { text: '⏳ قيد المراجعة', style: 'background: rgba(255,171,0,0.12); color: var(--warning); border-color: rgba(255,171,0,0.3);' },
             rejected: { text: '✕ مرفوض', style: 'background: rgba(255,23,68,0.12); color: #FF1744; border-color: rgba(255,23,68,0.3);' }
         };
@@ -739,7 +740,7 @@ async function loadFeed() {
     try {
         const { data, error } = await supabaseClient
             .from('records')
-            .select('id,user_id,weight_kg,reps,video_url,verification_status,created_at,exercises!records_exercise_id_fkey(name),profiles!records_user_id_fkey(full_name,gym_name,avatar_url)')
+            .select('id,user_id,weight_kg,reps,video_url,verification_status,created_at,exercises!records_exercise_id_fkey(name),profiles!records_user_id_fkey(full_name, is_verified,gym_name,avatar_url)')
             .order('created_at', { ascending: false })
             .limit(30);
 
@@ -756,7 +757,7 @@ async function loadFeed() {
         if (emptyState) emptyState.style.display = 'none';
 
         const statusLabel = {
-            approved: { text: '✓ موثق', style: '' },
+            approved: { text: '✓ معتمد', style: '' },
             pending: { text: '⏳ قيد المراجعة', style: 'background: rgba(255,171,0,0.12); color: var(--warning); border-color: rgba(255,171,0,0.3);' },
             rejected: { text: '✕ مرفوض', style: 'background: rgba(255,23,68,0.12); color: #FF1744; border-color: rgba(255,23,68,0.3);' }
         };
@@ -784,8 +785,8 @@ async function loadFeed() {
                                 <div class="author-avatar clickable" onclick="openUserProfile('${escapeHtml(row.user_id)}')">${avatarInner(profile.avatar_url, profile.full_name)}</div>
                                 <div>
                                     <h4 class="author-name">
-                                        ${escapeHtml(profile.full_name || 'عضو')}
-                                        <span class="verified-tag" style="${status.style}">${status.text}</span>
+                                        ${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}
+                                        ${row.verification_status === 'approved' ? '' : `<span class="verified-tag" style="${status.style}">${status.text}</span>`}
                                     </h4>
                                     <p class="post-time">${escapeHtml(timeAgo(row.created_at))} • ${escapeHtml(profile.gym_name || 'بدون جيم')}</p>
                                 </div>
@@ -1146,7 +1147,7 @@ async function runUserSearch() {
         const safeTerm = term.replace(/[%_\\]/g, ' ');
         const { data, error } = await supabaseClient
             .from('profiles')
-            .select('id, full_name, gym_name, avatar_url')
+            .select('id, full_name, is_verified, gym_name, avatar_url')
             .ilike('full_name', `%${safeTerm}%`)
             .neq('id', currentUser.id)
             .limit(20);
@@ -1162,7 +1163,7 @@ async function runUserSearch() {
                     <div class="list-left">
                         <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
                         <div class="user-meta">
-                            <h4>${escapeHtml(p.full_name || 'عضو')}</h4>
+                            <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h4>
                             <p>${escapeHtml(p.gym_name || 'بدون جيم')}</p>
                         </div>
                     </div>
@@ -1172,6 +1173,55 @@ async function runUserSearch() {
     } catch (err) {
         console.error('Search Error:', err);
         box.innerHTML = `<div class="search-note">مشكلة في البحث: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+// ==========================================
+// ناس ممكن تعرفهم: نفس الجيم الأول، وبعدين الأحدث تسجيلاً
+// (من غير نفسك ومن غير اللي بتتابعهم أو بعتلهم طلب)
+// ==========================================
+async function loadSuggestions() {
+    const box = document.getElementById('suggestions-box');
+    if (!box || !currentUser) return;
+    try {
+        const [peopleRes, followsRes] = await Promise.all([
+            supabaseClient.from('profiles')
+                .select('id, full_name, is_verified, gym_name, avatar_url, created_at')
+                .neq('id', currentUser.id)
+                .order('created_at', { ascending: false })
+                .limit(60),
+            supabaseClient.from('follows')
+                .select('following_id')
+                .eq('follower_id', currentUser.id)
+        ]);
+        if (peopleRes.error) throw peopleRes.error;
+        const skip = new Set((followsRes.data || []).map(f => f.following_id));
+        const myGym = ((userProfile && userProfile.gym_name) || '').trim().toLowerCase();
+        const list = (peopleRes.data || []).filter(p => !skip.has(p.id));
+        const sameGym = p => !!myGym && (p.gym_name || '').trim().toLowerCase() === myGym;
+        list.sort((a, b) => Number(sameGym(b)) - Number(sameGym(a)));
+        const top = list.slice(0, 8);
+
+        if (top.length === 0) {
+            box.innerHTML = '';
+            box.classList.add('hidden');
+            return;
+        }
+        box.innerHTML = `
+            <div class="section-header"><h3>ناس ممكن تعرفهم 👥</h3></div>
+            <div class="suggest-row">
+                ${top.map(p => `
+                    <div class="suggest-card" onclick="openUserProfile('${escapeHtml(p.id)}')">
+                        <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
+                        <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h4>
+                        <p>${escapeHtml(p.gym_name || 'بدون جيم')}</p>
+                        ${sameGym(p) ? '<span class="suggest-tag">نفس الجيم</span>' : ''}
+                    </div>`).join('')}
+            </div>`;
+        box.classList.remove('hidden');
+    } catch (err) {
+        console.error('Suggestions Error:', err);
+        box.classList.add('hidden');
     }
 }
 
@@ -1193,7 +1243,7 @@ async function openUserProfile(userId) {
     try {
         const [profileRes, followersRes, followingRes, recordsRes, relRes] = await Promise.all([
             supabaseClient.from('profiles')
-                .select('id, full_name, gym_name, bio, body_weight, height, training_experience, avatar_url')
+                .select('id, full_name, is_verified, gym_name, bio, body_weight, height, training_experience, avatar_url')
                 .eq('id', userId).maybeSingle(),
             supabaseClient.from('follows').select('*', { count: 'exact', head: true })
                 .eq('following_id', userId).eq('status', 'accepted'),
@@ -1212,7 +1262,7 @@ async function openUserProfile(userId) {
 
         const records = recordsRes.data || [];
         const prHtml = records.length === 0
-            ? '<div class="search-note">مفيش أرقام موثقة لسه</div>'
+            ? '<div class="search-note">مفيش أرقام معتمدة لسه</div>'
             : records.map(r => `
                 <div class="list-card" style="margin-bottom:8px;">
                     <div class="user-meta"><h4>${escapeHtml(r.exercises ? r.exercises.name : 'تمرين')}</h4>
@@ -1223,17 +1273,23 @@ async function openUserProfile(userId) {
         body.innerHTML = `
             <div class="uv-head">
                 <div class="profile-avatar-lg">${avatarInner(p.avatar_url, p.full_name)}</div>
-                <h3 class="profile-name">${escapeHtml(p.full_name || 'عضو')}</h3>
+                <h3 class="profile-name">${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h3>
                 <p class="profile-gym-tag">📍 ${escapeHtml(p.gym_name || 'بدون جيم')}</p>
                 ${p.bio ? `<p class="profile-bio">${escapeHtml(p.bio)}</p>` : ''}
             </div>
             <div class="stats-grid social-stats">
                 <div class="stat-card clickable" onclick="openFollowList('${escapeHtml(p.id)}', 'followers')"><div class="val">${followersRes.count || 0}</div><div class="lbl">متابعون</div></div>
                 <div class="stat-card clickable" onclick="openFollowList('${escapeHtml(p.id)}', 'following')"><div class="val">${followingRes.count || 0}</div><div class="lbl">يتابع</div></div>
-                <div class="stat-card"><div class="val">${records.length}</div><div class="lbl">إنجاز موثق</div></div>
+                <div class="stat-card"><div class="val">${records.length}</div><div class="lbl">إنجاز معتمد</div></div>
+            </div>
+            <div class="stats-grid social-stats">
+                <div class="stat-card"><div class="val">${p.body_weight ? escapeHtml(p.body_weight) + ' kg' : '—'}</div><div class="lbl">الوزن</div></div>
+                <div class="stat-card"><div class="val">${p.height ? escapeHtml(p.height) + ' cm' : '—'}</div><div class="lbl">الطول</div></div>
+                <div class="stat-card"><div class="val" style="font-size:14px;">${escapeHtml(EXPERIENCE_LABELS[p.training_experience] || '—')}</div><div class="lbl">الخبرة</div></div>
             </div>
             <div id="follow-btn-area"></div>
-            <div class="section-header" style="margin-top:14px;"><h3>الأرقام الموثقة 🏆</h3></div>
+            ${(userProfile && userProfile.role === 'admin') ? `<button id="verify-btn" class="btn-edit-profile" style="width:100%;margin-top:10px;" onclick="toggleVerified('${escapeHtml(p.id)}', ${p.is_verified ? 'false' : 'true'})">${p.is_verified ? '✕ شيل التوثيق من الحساب' : '✓ وثّق الحساب'}</button>` : ''}
+            <div class="section-header" style="margin-top:14px;"><h3>الأرقام المعتمدة 🏆</h3></div>
             ${prHtml}`;
         renderFollowButton(relRes.data ? relRes.data.status : null);
     } catch (err) {
@@ -1242,9 +1298,29 @@ async function openUserProfile(userId) {
     }
 }
 
+async function toggleVerified(userId, value) {
+    if (!userProfile || userProfile.role !== 'admin') return;
+    try {
+        const { data, error } = await supabaseClient
+            .from('profiles')
+            .update({ is_verified: value })
+            .eq('id', userId)
+            .select('id, is_verified');
+        if (error) throw error;
+        if (!data || data.length === 0 || data[0].is_verified !== value) throw new Error('الداتابيز رفضت التغيير');
+        showToast(value ? 'تم توثيق الحساب ✓' : 'تم شيل التوثيق', value ? 'success' : 'info');
+        await openUserProfile(userId);
+        loadFeed();
+    } catch (err) {
+        console.error('Verify Error:', err);
+        showToast('مش قادر أغيّر التوثيق: ' + err.message, 'error');
+    }
+}
+
 function closeUserProfile() {
     document.getElementById('user-profile-modal').classList.add('hidden');
     viewedUserId = null;
+    loadSuggestions();
 }
 
 function renderFollowButton(status) {
@@ -1313,7 +1389,7 @@ async function openFollowList(userId, kind) {
 
         const { data, error } = await supabaseClient
             .from('follows')
-            .select(`${personCol}, created_at, profiles!${fk}(full_name, gym_name, avatar_url)`)
+            .select(`${personCol}, created_at, profiles!${fk}(full_name, is_verified, gym_name, avatar_url)`)
             .eq(ownerCol, userId)
             .eq('status', 'accepted')
             .order('created_at', { ascending: false })
@@ -1333,7 +1409,7 @@ async function openFollowList(userId, kind) {
                         <div class="list-left">
                             <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
                             <div class="user-meta">
-                                <h4>${escapeHtml(p.full_name || 'عضو')}</h4>
+                                <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h4>
                                 <p>${escapeHtml(p.gym_name || 'بدون جيم')}</p>
                             </div>
                         </div>
@@ -1366,7 +1442,7 @@ function seenKey() { return 'liftr_notif_seen_' + (currentUser ? currentUser.id 
 async function fetchNotifications() {
     const [reqRes, recRes] = await Promise.all([
         supabaseClient.from('follows')
-            .select('follower_id, created_at, profiles!follows_follower_id_fkey(full_name, gym_name, avatar_url)')
+            .select('follower_id, created_at, profiles!follows_follower_id_fkey(full_name, is_verified, gym_name, avatar_url)')
             .eq('following_id', currentUser.id).eq('status', 'pending')
             .order('created_at', { ascending: false }).limit(30),
         supabaseClient.from('records')
@@ -1421,7 +1497,7 @@ async function openNotifications() {
                     <div class="list-left">
                         <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
                         <div class="user-meta">
-                            <h4>${escapeHtml(p.full_name || 'عضو')}</h4>
+                            <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h4>
                             <p>عايز يتابعك • ${escapeHtml(timeAgo(r.created_at))}</p>
                         </div>
                     </div>
@@ -1497,6 +1573,10 @@ function showToast(msg, type = 'success') {
 // 15. شاشة الأدمن (مراجعة الأرقام)
 // ==========================================
 // الزرار بيظهر للأدمن بس. الحماية الحقيقية في RLS مش في الإخفاء.
+function vBadge(p) {
+    return (p && p.is_verified) ? ' <span class="verified-tag">✓ موثق</span>' : '';
+}
+
 function updateAdminUI() {
     const btn = document.getElementById('admin-open-btn');
     if (btn) btn.classList.toggle('hidden', userProfile.role !== 'admin');
@@ -1539,7 +1619,7 @@ async function loadAdminQueue() {
                 : '<p class="admin-note">مفيش فيديو</p>';
             return `
                 <div class="post-card admin-card">
-                    <h4 class="author-name">${escapeHtml(p.full_name || 'عضو')} • ${escapeHtml(p.gym_name || 'بدون جيم')}</h4>
+                    <h4 class="author-name">${escapeHtml(p.full_name || 'عضو')}${vBadge(p)} • ${escapeHtml(p.gym_name || 'بدون جيم')}</h4>
                     <p class="post-body"><strong>${escapeHtml(ex)}: ${escapeHtml(row.weight_kg)} KG × ${escapeHtml(row.reps)}</strong><br>${escapeHtml(timeAgo(row.created_at))}</p>
                     ${video}
                     <div class="admin-actions">
