@@ -2259,6 +2259,7 @@ async function refreshBell() {
         const newReviews = reviews.filter(r => new Date(r.reviewed_at).getTime() > seen).length;
         const newLikes = likes.filter(l => new Date(l.created_at).getTime() > seen).length;
         setCountBadge('bell-dot', requests.length + newReviews + newLikes);
+        refreshAdminBadge();
     } catch (err) {
         console.error('Bell Error:', err);
     }
@@ -2389,6 +2390,32 @@ function vBadge(p) {
         : '';
 }
 
+// عدّاد الأدمن: أرقام مستنية + شكاوي/اقتراحات جديدة + بلاغات مفتوحة
+async function refreshAdminBadge() {
+    if (!userProfile || userProfile.role !== 'admin') return;
+    try {
+        const cnt = async (q) => { const r = await q; return r.error ? 0 : (r.count || 0); };
+        const [a, b, c] = await Promise.all([
+            cnt(supabaseClient.from('records').select('id', { count: 'exact', head: true }).eq('verification_status', 'pending')),
+            cnt(supabaseClient.from('feedback').select('id', { count: 'exact', head: true }).neq('status', 'done')),
+            cnt(supabaseClient.from('dm_reports').select('id', { count: 'exact', head: true }).neq('status', 'done'))
+        ]);
+        const n = a + b + c;
+        const btn = document.getElementById('admin-open-btn');
+        if (btn) {
+            let bd = document.getElementById('admin-count');
+            if (!bd) { bd = document.createElement('span'); bd.id = 'admin-count'; bd.className = 'notification-dot hidden'; btn.appendChild(bd); }
+            setCountBadge('admin-count', n);
+        }
+        const nav = document.getElementById('nav-profile');
+        if (nav) {
+            let nd = document.getElementById('nav-profile-dot');
+            if (!nd) { nd = document.createElement('span'); nd.id = 'nav-profile-dot'; nd.className = 'notification-dot hidden'; nav.appendChild(nd); }
+            nd.classList.toggle('hidden', n <= 0);
+        }
+    } catch (e) { console.error('Admin badge error:', e); }
+}
+
 function updateAdminUI() {
     const btn = document.getElementById('admin-open-btn');
     if (btn) btn.classList.toggle('hidden', userProfile.role !== 'admin');
@@ -2405,6 +2432,7 @@ function closeAdminTab() {
 }
 
 async function loadAdminQueue() {
+    refreshAdminBadge();
     loadAdminFeedback();
     loadAdminReports();
     const box = document.getElementById('admin-queue');
@@ -2569,6 +2597,7 @@ async function markFeedbackDone(id) {
         const { error } = await supabaseClient.from('feedback').update({ status: 'done' }).eq('id', id);
         if (error) throw error;
         loadAdminFeedback();
+        refreshAdminBadge();
     } catch (err) {
         showToast('مش قادر أحفظ: ' + err.message, 'error');
     }
@@ -3176,6 +3205,7 @@ async function markReportDone(id) {
         const { error } = await supabaseClient.from('dm_reports').update({ status: 'done' }).eq('id', id);
         if (error) throw error;
         loadAdminReports();
+        refreshAdminBadge();
     } catch (err) {
         showToast('مش قادر أحفظ: ' + err.message, 'error');
     }
