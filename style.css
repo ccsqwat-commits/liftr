@@ -2017,3 +2017,16 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 /* ---------- وسم "محظور" في قايمة الرسايل ---------- */
 .dm-blk{flex:none;font-style:normal;font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;border:1px solid var(--border);color:var(--text-muted);background:var(--bg-card)}
 .dm-row.blocked .dm-av{opacity:.55}
+
+/* ---------- فيديو أكبر من 50 ميجا: نصايح + تصغير تلقائي ---------- */
+.pr-big{margin-top:12px;padding:14px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-card)}
+.pr-big-t{font-weight:800;font-size:14px;color:var(--accent-red);margin-bottom:8px}
+.pr-big-tips{margin:0 0 12px;padding-inline-start:18px;font-size:12.5px;line-height:1.7;color:var(--text-sub)}
+.pr-prog{margin-top:4px}
+.pr-prog-bar{height:8px;border-radius:6px;background:var(--bg-input);overflow:hidden}
+.pr-prog-bar i{display:block;height:100%;width:0;background:var(--accent-red);transition:width .3s}
+.pr-prog-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:var(--text-muted)}
+.pr-big-msg{font-size:12.5px;color:var(--text-sub);margin-top:10px;line-height:1.6}
+.pr-big-msg.err{color:var(--accent-red)}
+.pr-big-msg:empty{display:none}
+.pr-prog-row .btn-ghost{width:auto;flex:none;padding:6px 16px}
