@@ -2256,10 +2256,9 @@ async function refreshBell() {
     try {
         const { requests, reviews, likes } = await fetchNotifications();
         const seen = Number(localStorage.getItem(seenKey()) || 0);
-        const newReview = reviews.some(r => new Date(r.reviewed_at).getTime() > seen);
-        const newLike = likes.some(l => new Date(l.created_at).getTime() > seen);
-        const dot = document.getElementById('bell-dot');
-        if (dot) dot.classList.toggle('hidden', !(requests.length > 0 || newReview || newLike));
+        const newReviews = reviews.filter(r => new Date(r.reviewed_at).getTime() > seen).length;
+        const newLikes = likes.filter(l => new Date(l.created_at).getTime() > seen).length;
+        setCountBadge('bell-dot', requests.length + newReviews + newLikes);
     } catch (err) {
         console.error('Bell Error:', err);
     }
@@ -2712,7 +2711,7 @@ async function loadDmList() {
         (profs || []).forEach(p => { pm[p.id] = p; });
         if (dmView !== 'list') return;
         box.innerHTML = order.map(id => dmRow(pm[id] || { id, full_name: 'عضو' }, convos[id].last, convos[id].unread, me)).join('');
-        setDmDot(order.some(id => convos[id].unread > 0));
+        setDmDot(order.reduce((a, id) => a + (convos[id].unread || 0), 0));
     } catch (err) {
         console.error('DM List Error:', err);
         box.innerHTML = `<div class="search-note">مش قادر أفتح الرسايل: ${escapeHtml(err.message || '')}</div>`;
@@ -2986,9 +2985,17 @@ async function submitDmReport() {
 }
 
 // ---------- النقطة الحمرا ----------
-function setDmDot(on) {
-    const d = dmEl('dm-dot');
-    if (d) d.classList.toggle('hidden', !on);
+function setCountBadge(id, n) {
+    const d = document.getElementById(id);
+    if (!d) return;
+    n = Number(n) || 0;
+    d.textContent = n > 9 ? '9+' : (n > 0 ? String(n) : '');
+    d.classList.add('has-count');
+    d.classList.toggle('hidden', n <= 0);
+}
+
+function setDmDot(n) {
+    setCountBadge('dm-dot', n === true ? 1 : n);
 }
 
 async function refreshDmBadge() {
@@ -3003,11 +3010,11 @@ async function refreshDmBadge() {
         if (mRes.error) throw mRes.error;
         const st = {};
         (sRes.data || []).forEach(s => { st[s.other_id] = s; });
-        const unread = (mRes.data || []).some(m => {
+        const unread = (mRes.data || []).filter(m => {
             const s = st[m.sender_id];
             const cut = s ? Math.max(dmTs(s.read_at), dmTs(s.hidden_at)) : 0;
             return dmTs(m.created_at) > cut;
-        });
+        }).length;
         setDmDot(unread);
     } catch (err) {
         // الجداول لسه متعملتش: نوقف الفحص بدل ما نكرره
