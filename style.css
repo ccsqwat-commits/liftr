@@ -1996,3 +1996,9 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 
 /* ---------- عدّاد الإشعارات (رقم بدل النقطة) ---------- */
 .notification-dot.has-count { top: 4px; right: 2px; width: auto; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; border: 2px solid var(--bg-main); box-shadow: none; display: flex; align-items: center; justify-content: center; font: 800 10px/13px Inter, Tajawal, sans-serif; color: #fff; direction: ltr; box-sizing: border-box; }
+
+/* ---------- عدّاد المراجعة للأدمن (زرار البروفايل + أيقونة البروفايل) ---------- */
+#admin-open-btn { position: relative; }
+#admin-open-btn .notification-dot.has-count { top: -8px; right: -4px; }
+.nav-link { position: relative; }
+#nav-profile .notification-dot { top: 0; right: 17px; width: 10px; height: 10px; border: 2px solid var(--bg-main); box-shadow: none; }
