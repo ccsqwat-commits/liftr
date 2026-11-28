@@ -2002,3 +2002,14 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 #admin-open-btn .notification-dot.has-count { top: -8px; right: -4px; }
 .nav-link { position: relative; }
 #nav-profile .notification-dot { top: 0; right: 17px; width: 10px; height: 10px; border: 2px solid var(--bg-main); box-shadow: none; }
+
+/* ---------- زرار إلغاء الحظر السريع (الشات + بروفايل اللاعب) ---------- */
+.dm-block-bar{display:flex;flex-direction:column;gap:8px;align-items:stretch;width:100%}
+.dm-block-bar .dm-note{flex:none;padding:0}
+.btn-unblock{width:100%;padding:13px;border-radius:14px;border:1.5px solid var(--accent-red);background:rgba(255,23,68,.1);color:var(--accent-red);font-size:14px;font-weight:800;font-family:inherit}
+.btn-unblock:active{background:rgba(255,23,68,.2)}
+
+/* ---------- زرار الإعدادات: أكبر شوية + كلمة صغيرة تحته ---------- */
+.gear-btn{width:auto;min-width:44px;height:auto;padding:5px 6px 4px;flex-direction:column;gap:3px;border-radius:12px;opacity:1}
+.gear-btn svg{width:22px;height:22px}
+.gear-btn::after{content:"الإعدادات";font-size:9px;font-weight:600;line-height:1;color:var(--text-muted)}
