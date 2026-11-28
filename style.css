@@ -1876,3 +1876,39 @@ body.pV1 .podium-card.rank-3 .podium-avatar { background: rgba(0,0,0,.25); borde
 body.pV1 .podium-crown { display: flex; top: 8px; color: #fff; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
 body.pV1 .podium-crown svg { width: 40px; height: 40px; fill: currentColor; stroke: currentColor; }
 body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
+
+/* ===== v18: هيدر البروفايل الجديد + البيانات البدنية + تكبير الصورة ===== */
+.profile-gym-banner{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:6px 14px 14px 14px;background:linear-gradient(135deg,rgba(230,28,36,.22),rgba(230,28,36,.06));border:1px solid var(--border-accent);color:#fff;font-family:'Oswald','Tajawal',sans-serif;font-size:16px;font-weight:700;letter-spacing:.5px;box-shadow:0 0 18px rgba(230,28,36,.25);max-width:100%;min-width:0}
+.profile-gym-banner svg{color:var(--accent-red);flex:none;width:17px;height:17px}
+.profile-gym-banner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-gym-banner.empty{font-size:13px;opacity:.7;box-shadow:none;background:transparent}
+.profile-header-card.side{text-align:start;padding:18px 16px}
+.ph-row{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.ph-row .profile-avatar-wrapper{width:92px;height:92px;margin:0;flex:none}
+.ph-row .profile-avatar-lg{width:92px;height:92px;border:2px solid var(--border-accent)}
+.ph-text{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.ph-text .profile-name{margin:0;line-height:1.2;font-size:24px}
+.ph-presence{margin:0;font-size:12px}
+.profile-header-card.side .profile-bio,.uv-head.ph-side .profile-bio{font-size:14px;line-height:1.6;padding:0;margin:0 0 14px;text-align:start}
+.profile-header-card.side .profile-actions-row{justify-content:flex-start}
+.profile-header-card.side .stat-card{text-align:center}
+.uv-head.ph-side{text-align:start;margin-bottom:12px}
+.uv-head.ph-side .profile-avatar-lg{margin:0;border:2px solid var(--border-accent)}
+.profile-avatar-lg img{cursor:zoom-in}
+.phys-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px}
+.phys{position:relative;background:var(--bg-card);border:1px solid var(--border);border-radius:6px 16px 16px 16px;padding:14px 8px 12px;text-align:center;overflow:hidden}
+.phys::before{content:"";position:absolute;top:0;inset-inline:0;height:3px;background:linear-gradient(90deg,var(--accent-red),transparent)}
+.phys .ic{color:var(--accent-red);margin-bottom:6px}
+.phys .pv{font-family:'Oswald','Inter',sans-serif;font-size:28px;font-weight:700;line-height:1.1;direction:ltr;color:#fff}
+.phys .pv small{font-size:12px;color:var(--text-sub);margin-inline-start:3px;font-weight:500}
+.phys .pv.txt{font-family:'Tajawal',sans-serif;font-size:20px}
+.phys .pv.none{color:var(--text-muted)}
+.phys .pl{font-size:11px;color:var(--text-sub);margin-top:6px}
+.exp-seg{display:flex;gap:4px;justify-content:center;margin:8px 0 2px;direction:ltr}
+.exp-seg i{width:16px;height:8px;background:var(--bg-secondary,#1c1e2e);transform:skewX(-16deg);border-radius:1px}
+.exp-seg i.on{background:var(--accent-red);box-shadow:0 0 8px rgba(230,28,36,.5)}
+.lightbox{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+.lightbox.hidden{display:none}
+.lightbox img{width:min(88vw,360px);height:min(88vw,360px);border-radius:50%;object-fit:cover;border:3px solid rgba(230,28,36,.5);box-shadow:0 0 50px rgba(230,28,36,.3)}
+.lightbox .lb-close{position:absolute;top:calc(18px + env(safe-area-inset-top));inset-inline-start:18px;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,.08);color:#fff;font-size:20px;cursor:pointer}
+
