@@ -2038,7 +2038,7 @@ async function openUserProfile(userId) {
 
         const records = recordsRes.data || [];
         body.innerHTML = `
-            <div class="uv-head ph-side">
+            <div class="profile-header-card side uv-card">
                 <div class="ph-row">
                     <div class="profile-avatar-wrapper"><div class="profile-avatar-lg">${avatarInner(p.avatar_url, p.full_name)}</div></div>
                     <div class="ph-text">
@@ -2048,14 +2048,16 @@ async function openUserProfile(userId) {
                     </div>
                 </div>
                 ${p.bio ? `<p class="profile-bio">${escapeHtml(p.bio)}</p>` : ''}
-            </div>
+            
+                <div id="follow-btn-area" class="uv-follow"></div>
             <div class="stats-grid social-stats">
                 <div class="stat-card clickable" onclick="openFollowList('${escapeHtml(p.id)}', 'followers')"><div class="val">${followersRes.count || 0}</div><div class="lbl">متابعون</div></div>
                 <div class="stat-card clickable" onclick="openFollowList('${escapeHtml(p.id)}', 'following')"><div class="val">${followingRes.count || 0}</div><div class="lbl">يتابع</div></div>
                 <div class="stat-card"><div class="val">${records.length}</div><div class="lbl">إنجاز معتمد</div></div>
             </div>
+            </div>
+            <div class="section-header"><h3>البيانات البدنية</h3></div>
             <div class="phys-grid">${physTilesHtml(p)}</div>
-            <div id="follow-btn-area"></div>
             ${(userProfile && userProfile.role === 'admin') ? `<button id="verify-btn" class="btn-edit-profile" style="width:100%;margin-top:10px;" onclick="toggleVerified('${escapeHtml(p.id)}', ${p.is_verified ? 'false' : 'true'})">${p.is_verified ? '✕ شيل التوثيق من الحساب' : '✓ وثّق الحساب'}</button>` : ''}
             <div id="user-athlete-sections"></div>`;
         loadAthleteSections('user-athlete-sections', p.id, p, false);
