@@ -171,6 +171,7 @@ async function enterApp() {
         loadSuggestions();
         setupAvatarCropEvents();
         startBell();
+        startDmBadge();
         startPresence();
     } catch (err) {
         console.error('Load Error:', err);
@@ -357,6 +358,9 @@ async function handleLogout() {
         console.error(err);
     }
     stopBell();
+    stopDmBadge();
+    closeMessages();
+    closeSettings();
     stopPresence();
     currentUser = null;
     exercisesCache = [];
@@ -383,16 +387,10 @@ function switchTab(navId, tabId) {
 
     const targetNav = document.getElementById(navId);
     if (targetNav) targetNav.classList.add('active');
-    syncHeaderIcons(navId === 'nav-profile');
+    closeMessages();
+    closeSettings();
 }
 
-// في تاب بروفايلي: أيقونة الخروج بدل أيقونة الشكاوي
-function syncHeaderIcons(onProfile) {
-    const fb = document.getElementById('fb-btn');
-    const lo = document.getElementById('logout-btn');
-    if (fb) fb.classList.toggle('hidden', !!onProfile);
-    if (lo) lo.classList.toggle('hidden', !onProfile);
-}
 
 // ==========================================
 // 6. كتالوج التمارين (من الداتابيز)
@@ -2058,6 +2056,7 @@ async function openUserProfile(userId) {
                 </div>
                 ${p.bio ? `<p class="profile-bio">${escapeHtml(p.bio)}</p>` : ''}
             
+                <div id="msg-btn-area" class="uv-follow"></div>
                 <div id="follow-btn-area" class="uv-follow"></div>
             <div class="stats-grid social-stats">
                 <div class="stat-card clickable" onclick="openFollowList('${escapeHtml(p.id)}', 'followers')"><div class="val">${followersRes.count || 0}</div><div class="lbl">متابعون</div></div>
@@ -2071,6 +2070,7 @@ async function openUserProfile(userId) {
             <div id="user-athlete-sections"></div>`;
         loadAthleteSections('user-athlete-sections', p.id, p, false);
         renderFollowButton(relRes.data ? relRes.data.status : null);
+        renderMsgButton(p.id);
     } catch (err) {
         console.error('User Profile Error:', err);
         body.innerHTML = `<div class="search-note">مش قادر أفتح البروفايل: ${escapeHtml(err.message)}</div>`;
@@ -2407,6 +2407,7 @@ function closeAdminTab() {
 
 async function loadAdminQueue() {
     loadAdminFeedback();
+    loadAdminReports();
     const box = document.getElementById('admin-queue');
     if (!box) return;
     box.innerHTML = '<p class="admin-note">بجيب الأرقام...</p>';
@@ -2569,6 +2570,605 @@ async function markFeedbackDone(id) {
         const { error } = await supabaseClient.from('feedback').update({ status: 'done' }).eq('id', id);
         if (error) throw error;
         loadAdminFeedback();
+    } catch (err) {
+        showToast('مش قادر أحفظ: ' + err.message, 'error');
+    }
+}
+
+// ==========================================
+// 17. الرسائل بين اللاعبين + الإعدادات
+// ==========================================
+let dmPeer = null;
+let dmView = null;            // null | 'list' | 'chat'
+let dmChatTimer = null;
+let dmBadgeTimer = null;
+let dmHiddenAt = 0;
+let dmReadAt = 0;
+let dmRenderKey = '';
+let dmLastRaw = [];
+let dmSearchTimer = null;
+let dmBusy = false;
+
+function dmEl(id) { return document.getElementById(id); }
+function dmTs(iso) { return iso ? new Date(iso).getTime() : 0; }
+
+function dmTime(iso) {
+    const d = new Date(iso);
+    let h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2, '0');
+    const ap = h >= 12 ? 'م' : 'ص';
+    h = h % 12 || 12;
+    return h + ':' + m + ' ' + ap;
+}
+
+function dmDayLabel(iso) {
+    const d = new Date(iso);
+    const t = new Date();
+    const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (same(d, t)) return 'النهاردة';
+    const y = new Date(t.getTime() - 86400000);
+    if (same(d, y)) return 'أمس';
+    return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+}
+
+function dmShort(iso) {
+    const d = new Date(iso);
+    const t = new Date();
+    if (d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate()) return dmTime(iso);
+    return dmDayLabel(iso);
+}
+
+function dmChevron() {
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+}
+
+function dmShowScreen() {
+    const s = dmEl('dm-screen');
+    if (s) s.classList.remove('hidden');
+}
+
+function closeMessages() {
+    const s = dmEl('dm-screen');
+    if (s) s.classList.add('hidden');
+    stopDmChatPoll();
+    dmView = null;
+    dmPeer = null;
+    const menu = dmEl('dm-menu');
+    if (menu) menu.classList.add('hidden');
+}
+
+function toggleMessages() {
+    const s = dmEl('dm-screen');
+    if (s && !s.classList.contains('hidden')) { closeMessages(); return; }
+    openMessages();
+}
+
+async function openMessages() {
+    if (!currentUser) return;
+    closeSettings();
+    dmShowScreen();
+    renderDmList();
+}
+
+function renderDmList() {
+    dmView = 'list';
+    dmPeer = null;
+    stopDmChatPoll();
+    const body = dmEl('dm-body');
+    if (!body) return;
+    body.innerHTML = `
+        <div class="dm-head"><h3>الرسائل</h3></div>
+        <div class="dm-search"><input id="dm-search-input" type="text" placeholder="ابحث عن لاعب تبعتله رسالة..." oninput="dmSearchInput()" autocomplete="off"></div>
+        <div id="dm-list" class="dm-scroll"><div class="search-note">بيحمّل...</div></div>`;
+    loadDmList();
+}
+
+function dmRow(p, last, unread, meId) {
+    const name = p.full_name || 'عضو';
+    const mine = last && last.sender_id === meId;
+    return `
+        <button type="button" class="dm-row${unread ? ' unread' : ''}" onclick="openChat('${escapeHtml(p.id)}')">
+            <div class="dm-av">${avatarInner(p.avatar_url, name)}</div>
+            <div class="dm-t">
+                <div class="dm-n"><span>${escapeHtml(name)}${vBadge(p)}</span>${last ? `<small>${escapeHtml(dmShort(last.created_at))}</small>` : ''}</div>
+                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + escapeHtml(last.body) : escapeHtml(p.gym_name || '')}</span>${unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : ''}</div>
+            </div>
+        </button>`;
+}
+
+async function loadDmList() {
+    const box = dmEl('dm-list');
+    if (!box) return;
+    const me = currentUser.id;
+    try {
+        const [msgRes, stRes, blkRes] = await Promise.all([
+            supabaseClient.from('dm_messages').select('id,sender_id,recipient_id,body,created_at')
+                .order('created_at', { ascending: false }).limit(300),
+            supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me),
+            supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me)
+        ]);
+        if (msgRes.error) throw msgRes.error;
+        if (dmView !== 'list') return;
+        const st = {};
+        (stRes.data || []).forEach(s => { st[s.other_id] = s; });
+        const blocked = new Set((blkRes.data || []).map(b => b.blocked_id));
+        const convos = {};
+        const order = [];
+        (msgRes.data || []).forEach(m => {
+            const other = m.sender_id === me ? m.recipient_id : m.sender_id;
+            if (blocked.has(other)) return;
+            const s = st[other];
+            if (s && s.hidden_at && dmTs(m.created_at) <= dmTs(s.hidden_at)) return;
+            if (!convos[other]) { convos[other] = { last: m, unread: 0 }; order.push(other); }
+            if (m.recipient_id === me && (!s || !s.read_at || dmTs(m.created_at) > dmTs(s.read_at))) convos[other].unread++;
+        });
+        if (order.length === 0) {
+            box.innerHTML = '<div class="empty-state compact"><h3>مفيش رسايل لسه</h3><p>ادخل على بروفايل أي لاعب واضغط "رسالة"، أو دوّر على اسمه فوق.</p></div>';
+            return;
+        }
+        const { data: profs } = await supabaseClient.from('profiles')
+            .select('id,full_name,avatar_url,is_verified,gym_name').in('id', order);
+        const pm = {};
+        (profs || []).forEach(p => { pm[p.id] = p; });
+        if (dmView !== 'list') return;
+        box.innerHTML = order.map(id => dmRow(pm[id] || { id, full_name: 'عضو' }, convos[id].last, convos[id].unread, me)).join('');
+        setDmDot(order.some(id => convos[id].unread > 0));
+    } catch (err) {
+        console.error('DM List Error:', err);
+        box.innerHTML = `<div class="search-note">مش قادر أفتح الرسايل: ${escapeHtml(err.message || '')}</div>`;
+    }
+}
+
+function dmSearchInput() {
+    if (dmSearchTimer) clearTimeout(dmSearchTimer);
+    dmSearchTimer = setTimeout(dmRunSearch, 300);
+}
+
+async function dmRunSearch() {
+    const inp = dmEl('dm-search-input');
+    const box = dmEl('dm-list');
+    if (!inp || !box || dmView !== 'list') return;
+    const q = inp.value.replace(/[%_,()*]/g, ' ').trim();
+    if (q.length < 2) { loadDmList(); return; }
+    try {
+        const { data, error } = await supabaseClient.from('profiles')
+            .select('id,full_name,avatar_url,is_verified,gym_name')
+            .ilike('full_name', '%' + q + '%').neq('id', currentUser.id).limit(10);
+        if (error) throw error;
+        if (dmEl('dm-search-input').value.replace(/[%_,()*]/g, ' ').trim() !== q) return;
+        box.innerHTML = (data && data.length)
+            ? data.map(p => dmRow(p, null, 0, currentUser.id)).join('')
+            : '<div class="search-note">مفيش لاعب بالاسم ده</div>';
+    } catch (err) {
+        box.innerHTML = '<div class="search-note">مش قادر أدوّر دلوقتي</div>';
+    }
+}
+
+async function openChat(userId) {
+    if (!currentUser || !userId || userId === currentUser.id) return;
+    if (typeof closeUserProfile === 'function') closeUserProfile();
+    closeSettings();
+    dmShowScreen();
+    dmView = 'chat';
+    dmRenderKey = '';
+    dmLastRaw = [];
+    dmHiddenAt = 0;
+    dmReadAt = 0;
+    stopDmChatPoll();
+    const body = dmEl('dm-body');
+    body.innerHTML = '<div class="search-note">بيحمّل...</div>';
+    try {
+        const [pRes, stRes, status] = await Promise.all([
+            supabaseClient.from('profiles').select('id,full_name,avatar_url,is_verified,gym_name').eq('id', userId).maybeSingle(),
+            supabaseClient.from('dm_state').select('read_at,hidden_at').eq('user_id', currentUser.id).eq('other_id', userId).maybeSingle(),
+            supabaseClient.rpc('dm_chat_status', { p_other: userId })
+        ]);
+        if (pRes.error) throw pRes.error;
+        if (!pRes.data) throw new Error('اللاعب مش موجود');
+        if (dmView !== 'chat') return;
+        dmPeer = pRes.data;
+        if (stRes.data) { dmHiddenAt = dmTs(stRes.data.hidden_at); dmReadAt = dmTs(stRes.data.read_at); }
+        const name = dmPeer.full_name || 'عضو';
+        body.innerHTML = `
+            <div class="dm-head chat">
+                <button type="button" class="dm-icon-btn" aria-label="رجوع" onclick="renderDmList()">${dmChevron()}</button>
+                <button type="button" class="dm-who" onclick="openUserProfile('${escapeHtml(dmPeer.id)}')">
+                    <span class="dm-av sm">${avatarInner(dmPeer.avatar_url, name)}</span>
+                    <span class="dm-who-t"><b>${escapeHtml(name)}${vBadge(dmPeer)}</b><small>${escapeHtml(dmPeer.gym_name || '')}</small></span>
+                </button>
+                <button type="button" class="dm-icon-btn" aria-label="خيارات" onclick="toggleDmMenu()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button>
+                <div id="dm-menu" class="dm-menu hidden">
+                    <button type="button" onclick="dmBlockPeer()">حظر ${escapeHtml(name)}</button>
+                    <button type="button" class="r" onclick="openDmReport()">إبلاغ عن اللاعب</button>
+                    <button type="button" class="r" onclick="dmDeleteConversation()">مسح المحادثة</button>
+                </div>
+            </div>
+            <div id="dm-msgs" class="dm-msgs"></div>
+            <div id="dm-composer" class="dm-composer"></div>`;
+        renderDmComposer(status.data);
+        await refreshChat(true);
+        startDmChatPoll();
+    } catch (err) {
+        console.error('Open Chat Error:', err);
+        body.innerHTML = `<div class="dm-head chat"><button type="button" class="dm-icon-btn" onclick="renderDmList()">${dmChevron()}</button></div><div class="search-note">مش قادر أفتح المحادثة: ${escapeHtml(err.message || '')}</div>`;
+    }
+}
+
+function renderDmComposer(status) {
+    const c = dmEl('dm-composer');
+    if (!c) return;
+    if (status === 'ok') {
+        c.innerHTML = `
+            <input id="dm-input" type="text" maxlength="1000" placeholder="اكتب رسالة..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendDm();}">
+            <button type="button" id="dm-send" class="dm-send" aria-label="إرسال" onclick="sendDm()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>`;
+    } else if (status === 'blocked_by_me') {
+        c.innerHTML = '<div class="dm-note">انت حاظر اللاعب ده.</div><button type="button" class="btn-edit-profile" onclick="dmUnblockPeer()">إلغاء الحظر</button>';
+    } else {
+        c.innerHTML = '<div class="dm-note">مش متاح تبعت رسايل للاعب ده دلوقتي.</div>';
+    }
+}
+
+function toggleDmMenu() {
+    const m = dmEl('dm-menu');
+    if (m) m.classList.toggle('hidden');
+}
+
+function startDmChatPoll() {
+    stopDmChatPoll();
+    dmChatTimer = setInterval(() => { if (dmView === 'chat') refreshChat(false); }, 5000);
+}
+
+function stopDmChatPoll() {
+    if (dmChatTimer) clearInterval(dmChatTimer);
+    dmChatTimer = null;
+}
+
+async function refreshChat(first) {
+    if (!dmPeer || dmView !== 'chat' || dmBusy) return;
+    const me = currentUser.id;
+    const peer = dmPeer.id;
+    try {
+        const { data, error } = await supabaseClient.from('dm_messages')
+            .select('id,sender_id,recipient_id,body,created_at')
+            .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
+            .order('created_at', { ascending: false }).limit(200);
+        if (error) throw error;
+        if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
+        dmLastRaw = data || [];
+        const msgs = dmLastRaw.filter(m => dmTs(m.created_at) > dmHiddenAt).reverse();
+        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+        const box = dmEl('dm-msgs');
+        if (box && key !== dmRenderKey) {
+            const nearBottom = first || (box.scrollHeight - box.scrollTop - box.clientHeight < 90);
+            dmRenderKey = key;
+            let html = '';
+            let lastDay = '';
+            if (msgs.length === 0) html = '<div class="dm-empty">ابدأ المحادثة، اكتب أول رسالة.</div>';
+            msgs.forEach(m => {
+                const day = dmDayLabel(m.created_at);
+                if (day !== lastDay) { html += `<div class="dm-day">${escapeHtml(day)}</div>`; lastDay = day; }
+                html += `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+            });
+            box.innerHTML = html;
+            if (nearBottom) box.scrollTop = box.scrollHeight;
+        }
+        const latestIn = msgs.filter(m => m.recipient_id === me).reduce((a, m) => Math.max(a, dmTs(m.created_at)), 0);
+        if (latestIn > dmReadAt) {
+            const { error: e2 } = await supabaseClient.from('dm_state').upsert(
+                { user_id: me, other_id: peer, read_at: new Date(latestIn).toISOString() },
+                { onConflict: 'user_id,other_id' });
+            if (!e2) { dmReadAt = latestIn; refreshDmBadge(); }
+        }
+    } catch (err) {
+        console.error('Chat Refresh Error:', err);
+    }
+}
+
+async function sendDm() {
+    if (!dmPeer || dmBusy) return;
+    const inp = dmEl('dm-input');
+    const btn = dmEl('dm-send');
+    if (!inp) return;
+    const text = inp.value.trim();
+    if (!text) return;
+    if (text.length > 1000) { showToast('الرسالة أطول من 1000 حرف', 'error'); return; }
+    dmBusy = true;
+    if (btn) btn.disabled = true;
+    try {
+        const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: dmPeer.id, body: text });
+        if (error) throw error;
+        inp.value = '';
+        dmBusy = false;
+        await refreshChat(true);
+    } catch (err) {
+        console.error('Send DM Error:', err);
+        const m = String((err && err.message) || '');
+        if (m.indexOf('rate_limit') !== -1) showToast('بتبعت بسرعة، استنى شوية', 'error');
+        else if ((err && err.code === '42501') || m.toLowerCase().indexOf('row-level security') !== -1) {
+            showToast('مش متاح تبعت رسايل للاعب ده دلوقتي', 'error');
+            try {
+                const st = await supabaseClient.rpc('dm_chat_status', { p_other: dmPeer.id });
+                renderDmComposer(st.data);
+            } catch (e) { /* تجاهل */ }
+        } else showToast('الرسالة ما اتبعتتش، جرب تاني', 'error');
+    } finally {
+        dmBusy = false;
+        const b2 = dmEl('dm-send');
+        if (b2) b2.disabled = false;
+    }
+}
+
+async function dmBlockPeer() {
+    if (!dmPeer) return;
+    toggleDmMenu();
+    if (!confirm('تحظر ' + (dmPeer.full_name || 'اللاعب') + '؟ مش هيقدر يبعتلك رسايل، وتقدر تلغي الحظر من الإعدادات.')) return;
+    try {
+        const { error } = await supabaseClient.from('dm_blocks').upsert(
+            { blocked_id: dmPeer.id }, { onConflict: 'blocker_id,blocked_id' });
+        if (error) throw error;
+        showToast('تم الحظر', 'info');
+        renderDmList();
+    } catch (err) {
+        console.error('Block Error:', err);
+        showToast('مش قادر أحظر دلوقتي', 'error');
+    }
+}
+
+async function dmUnblockPeer() {
+    if (!dmPeer) return;
+    try {
+        const { error } = await supabaseClient.from('dm_blocks').delete()
+            .eq('blocker_id', currentUser.id).eq('blocked_id', dmPeer.id);
+        if (error) throw error;
+        showToast('تم إلغاء الحظر', 'info');
+        const st = await supabaseClient.rpc('dm_chat_status', { p_other: dmPeer.id });
+        renderDmComposer(st.data);
+    } catch (err) {
+        showToast('مش قادر ألغي الحظر دلوقتي', 'error');
+    }
+}
+
+async function dmDeleteConversation() {
+    if (!dmPeer) return;
+    toggleDmMenu();
+    if (!confirm('تمسح المحادثة دي من عندك؟ اللاعب التاني هتفضل عنده.')) return;
+    try {
+        const latest = dmLastRaw.reduce((a, m) => Math.max(a, dmTs(m.created_at)), 0);
+        if (!latest) { renderDmList(); return; }
+        const iso = new Date(latest).toISOString();
+        const { error } = await supabaseClient.from('dm_state').upsert(
+            { user_id: currentUser.id, other_id: dmPeer.id, hidden_at: iso, read_at: iso },
+            { onConflict: 'user_id,other_id' });
+        if (error) throw error;
+        showToast('اتمسحت المحادثة', 'info');
+        refreshDmBadge();
+        renderDmList();
+    } catch (err) {
+        console.error('Delete Conv Error:', err);
+        showToast('مش قادر أمسح المحادثة', 'error');
+    }
+}
+
+function openDmReport() {
+    if (!dmPeer) return;
+    toggleDmMenu();
+    dmEl('dm-report-text').value = '';
+    dmEl('dm-report-count').innerText = '0 / 300';
+    dmEl('dm-report-modal').classList.remove('hidden');
+}
+
+function closeDmReport() {
+    dmEl('dm-report-modal').classList.add('hidden');
+}
+
+async function submitDmReport() {
+    if (!dmPeer) return;
+    const reason = dmEl('dm-report-text').value.trim().slice(0, 300);
+    const me = currentUser.id;
+    const myName = (userProfile && userProfile.full_name) || 'أنا';
+    const pName = dmPeer.full_name || 'اللاعب';
+    const ctx = dmLastRaw.slice(0, 6).reverse()
+        .map(m => (m.sender_id === me ? myName : pName) + ': ' + m.body).join('\n').slice(0, 1900);
+    const btn = dmEl('dm-report-send');
+    btn.disabled = true;
+    try {
+        const { error } = await supabaseClient.from('dm_reports').insert({ reported_id: dmPeer.id, reason: reason, context: ctx });
+        if (error) throw error;
+        closeDmReport();
+        showToast('وصل البلاغ للإدارة، شكرًا ليك', 'success');
+    } catch (err) {
+        console.error('Report Error:', err);
+        const m = String((err && err.message) || '');
+        showToast(m.indexOf('rate_limit') !== -1 ? 'استنى دقيقة قبل بلاغ تاني' : 'مش قادر أبعت البلاغ، جرب تاني', 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// ---------- النقطة الحمرا ----------
+function setDmDot(on) {
+    const d = dmEl('dm-dot');
+    if (d) d.classList.toggle('hidden', !on);
+}
+
+async function refreshDmBadge() {
+    if (!currentUser) return;
+    try {
+        const me = currentUser.id;
+        const [mRes, sRes] = await Promise.all([
+            supabaseClient.from('dm_messages').select('sender_id,created_at').eq('recipient_id', me)
+                .order('created_at', { ascending: false }).limit(60),
+            supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me)
+        ]);
+        if (mRes.error) throw mRes.error;
+        const st = {};
+        (sRes.data || []).forEach(s => { st[s.other_id] = s; });
+        const unread = (mRes.data || []).some(m => {
+            const s = st[m.sender_id];
+            const cut = s ? Math.max(dmTs(s.read_at), dmTs(s.hidden_at)) : 0;
+            return dmTs(m.created_at) > cut;
+        });
+        setDmDot(unread);
+    } catch (err) {
+        // الجداول لسه متعملتش: نوقف الفحص بدل ما نكرره
+        stopDmBadge();
+    }
+}
+
+function startDmBadge() {
+    stopDmBadge();
+    refreshDmBadge();
+    dmBadgeTimer = setInterval(refreshDmBadge, 20000);
+}
+
+function stopDmBadge() {
+    if (dmBadgeTimer) clearInterval(dmBadgeTimer);
+    dmBadgeTimer = null;
+}
+
+// ---------- الإعدادات ----------
+function closeSettings() {
+    const s = dmEl('settings-screen');
+    if (s) s.classList.add('hidden');
+}
+
+function settingsHead(title, backFn) {
+    return `<div class="dm-head chat"><button type="button" class="dm-icon-btn" aria-label="رجوع" onclick="${backFn}">${dmChevron()}</button><h3>${title}</h3></div>`;
+}
+
+async function openSettings() {
+    if (!currentUser) return;
+    closeMessages();
+    const s = dmEl('settings-screen');
+    if (!s) return;
+    s.classList.remove('hidden');
+    let policy = 'everyone';
+    let pol = null;
+    try {
+        pol = await supabaseClient.from('profiles').select('dm_policy').eq('id', currentUser.id).maybeSingle();
+        if (pol.data && pol.data.dm_policy) policy = pol.data.dm_policy;
+    } catch (e) { /* العمود لسه متضافش */ }
+    const chevL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
+    const opt = (v, t) => `<button type="button" class="${policy === v ? 'on' : ''}" onclick="setDmPolicy('${v}')">${t}</button>`;
+    s.querySelector('.set-body').innerHTML = `
+        ${settingsHead('الإعدادات', 'closeSettings()')}
+        <div class="set-sec">الخصوصية والرسائل</div>
+        <div class="set-row col">
+            <div class="set-line"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></span><div class="set-t"><b>مين يقدر يبعتلي رسالة</b><small>اختار مين يقدر يبدأ معاك محادثة</small></div></div>
+            <div class="set-seg">${opt('everyone', 'الكل')}${opt('following', 'اللي بتابعهم')}${opt('nobody', 'محدش')}</div>
+        </div>
+        <button type="button" class="set-row" onclick="openBlockedList()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span><div class="set-t"><b>اللاعبين المحظورين</b></div>${chevL}</button>
+        <div class="set-sec">الدعم</div>
+        <button type="button" class="set-row" onclick="openFeedback()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7.5" x2="12" y2="11"/><circle cx="12" cy="13.6" r=".6" fill="currentColor"/></svg></span><div class="set-t"><b>شكوى أو اقتراح</b><small>بتوصل للإدارة مباشرة</small></div>${chevL}</button>
+        <div class="set-sec">الحساب</div>
+        <button type="button" class="set-row red" onclick="handleLogout()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF1744" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span><div class="set-t"><b>تسجيل الخروج</b></div></button>`;
+}
+
+async function setDmPolicy(v) {
+    try {
+        const { data, error } = await supabaseClient.from('profiles').update({ dm_policy: v })
+            .eq('id', currentUser.id).select('id');
+        if (error) throw error;
+        if (!data || data.length === 0) throw new Error('الداتابيز رفضت التغيير');
+        showToast('اتحفظ الإعداد ✓', 'success');
+        openSettings();
+    } catch (err) {
+        console.error('Policy Error:', err);
+        showToast('مش قادر أحفظ الإعداد: ' + (err.message || ''), 'error');
+    }
+}
+
+async function openBlockedList() {
+    const s = dmEl('settings-screen');
+    const body = s.querySelector('.set-body');
+    body.innerHTML = settingsHead('اللاعبين المحظورين', 'openSettings()') + '<div class="search-note">بيحمّل...</div>';
+    try {
+        const { data, error } = await supabaseClient.from('dm_blocks').select('blocked_id,created_at')
+            .eq('blocker_id', currentUser.id).order('created_at', { ascending: false });
+        if (error) throw error;
+        const head = settingsHead('اللاعبين المحظورين', 'openSettings()');
+        if (!data || data.length === 0) {
+            body.innerHTML = head + '<div class="empty-state compact"><h3>مفيش لاعبين محظورين</h3></div>';
+            return;
+        }
+        const ids = data.map(b => b.blocked_id);
+        const { data: profs } = await supabaseClient.from('profiles').select('id,full_name,avatar_url,is_verified').in('id', ids);
+        const pm = {};
+        (profs || []).forEach(p => { pm[p.id] = p; });
+        body.innerHTML = head + ids.map(id => {
+            const p = pm[id] || { id, full_name: 'عضو' };
+            return `<div class="dm-row"><div class="dm-av">${avatarInner(p.avatar_url, p.full_name)}</div><div class="dm-t"><div class="dm-n"><span>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</span></div></div><button type="button" class="dm-unblock" onclick="unblockUser('${escapeHtml(id)}')">إلغاء الحظر</button></div>`;
+        }).join('');
+    } catch (err) {
+        body.innerHTML = settingsHead('اللاعبين المحظورين', 'openSettings()') + '<div class="search-note">مش قادر أجيب القائمة</div>';
+    }
+}
+
+async function unblockUser(id) {
+    try {
+        const { error } = await supabaseClient.from('dm_blocks').delete()
+            .eq('blocker_id', currentUser.id).eq('blocked_id', id);
+        if (error) throw error;
+        showToast('تم إلغاء الحظر', 'info');
+        openBlockedList();
+    } catch (err) {
+        showToast('مش قادر ألغي الحظر', 'error');
+    }
+}
+
+// زرار "رسالة" في بروفايل لاعب تاني
+async function renderMsgButton(userId) {
+    const area = dmEl('msg-btn-area');
+    if (!area) return;
+    try {
+        const { data, error } = await supabaseClient.rpc('dm_chat_status', { p_other: userId });
+        if (error || !data) return;
+        if (viewedUserId !== userId) return;
+        area.innerHTML = (data === 'ok' || data === 'blocked_by_me')
+            ? `<button type="button" class="btn-edit-profile dm-msg-btn" onclick="openChat('${escapeHtml(userId)}')">رسالة</button>`
+            : '<p class="dm-note-sm">الرسايل مش متاحة مع اللاعب ده.</p>';
+    } catch (e) { /* الجداول لسه متعملتش */ }
+}
+
+// ---------- بلاغات الشات للأدمن ----------
+async function loadAdminReports() {
+    const box = dmEl('admin-reports');
+    if (!box || !userProfile || userProfile.role !== 'admin') return;
+    box.innerHTML = '<p class="admin-note">بجيب البلاغات...</p>';
+    try {
+        const { data, error } = await supabaseClient.from('dm_reports')
+            .select('id,reporter_id,reported_id,reason,context,status,created_at')
+            .order('created_at', { ascending: false }).limit(50);
+        if (error) throw error;
+        if (!data || data.length === 0) { box.innerHTML = '<p class="admin-note">مفيش بلاغات</p>'; return; }
+        const ids = [...new Set(data.flatMap(r => [r.reporter_id, r.reported_id]))];
+        const names = {};
+        try {
+            const { data: ps } = await supabaseClient.from('profiles').select('id,full_name').in('id', ids);
+            (ps || []).forEach(p => { names[p.id] = p.full_name; });
+        } catch (e) { /* الاسم اختياري */ }
+        box.innerHTML = data.map(r => {
+            const done = r.status === 'done';
+            return `
+                <div class="post-card admin-card fb-item${done ? ' done' : ''}">
+                    <div class="fb-meta"><span><span class="fb-kind">بلاغ</span> • ${escapeHtml(names[r.reporter_id] || 'عضو')} ← ${escapeHtml(names[r.reported_id] || 'عضو')}</span><span>${escapeHtml(timeAgo(r.created_at))}</span></div>
+                    ${r.reason ? `<p class="fb-msg">${escapeHtml(r.reason)}</p>` : ''}
+                    ${r.context ? `<p class="fb-msg dm-ctx">${escapeHtml(r.context)}</p>` : ''}
+                    ${done ? '' : `<button class="btn-primary-block" onclick="markReportDone('${escapeHtml(r.id)}')">تمت المراجعة</button>`}
+                </div>`;
+        }).join('');
+    } catch (err) {
+        console.error('Admin Reports Error:', err);
+        box.innerHTML = `<p class="admin-note">مش قادر أجيب البلاغات: ${escapeHtml(err.message || '')}</p>`;
+    }
+}
+
+async function markReportDone(id) {
+    if (!userProfile || userProfile.role !== 'admin') return;
+    try {
+        const { error } = await supabaseClient.from('dm_reports').update({ status: 'done' }).eq('id', id);
+        if (error) throw error;
+        loadAdminReports();
     } catch (err) {
         showToast('مش قادر أحفظ: ' + err.message, 'error');
     }
