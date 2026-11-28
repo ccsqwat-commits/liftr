@@ -2258,7 +2258,7 @@ async function refreshBell() {
         const seen = Number(localStorage.getItem(seenKey()) || 0);
         const newReviews = reviews.filter(r => new Date(r.reviewed_at).getTime() > seen).length;
         const newLikes = likes.filter(l => new Date(l.created_at).getTime() > seen).length;
-        setCountBadge('bell-dot', requests.length + newReviews + newLikes);
+        setCountBadge('bell-dot', requests.length + newReviews + newLikes, true);
         refreshAdminBadge();
     } catch (err) {
         console.error('Bell Error:', err);
@@ -2272,6 +2272,7 @@ function startBell() {
 }
 
 function stopBell() {
+    delete badgePrev['bell-dot'];
     if (bellTimer) clearInterval(bellTimer);
     bellTimer = null;
 }
@@ -3014,17 +3015,60 @@ async function submitDmReport() {
 }
 
 // ---------- النقطة الحمرا ----------
-function setCountBadge(id, n) {
+// ---------- صوت التنبيه (جوه التطبيق بس، متولّد بالكود) ----------
+let audioCtx = null;
+const badgePrev = {};
+function soundOn() { return localStorage.getItem('liftr_sound') !== 'off'; }
+function unlockAudio() {
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* مفيش صوت */ }
+}
+['pointerdown', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+function playTick(kind) {
+    try {
+        if (!soundOn() || !audioCtx || audioCtx.state !== 'running') return;
+        const f = kind === 'dm' ? [880, 1175] : [660, 880];
+        const t0 = audioCtx.currentTime;
+        f.forEach((hz, i) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.value = hz;
+            const st = t0 + i * 0.09;
+            g.gain.setValueAtTime(0.0001, st);
+            g.gain.exponentialRampToValueAtTime(0.06, st + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, st + 0.16);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(st); o.stop(st + 0.18);
+        });
+    } catch (e) { /* مفيش صوت */ }
+}
+function setSound(v) {
+    localStorage.setItem('liftr_sound', v);
+    if (v === 'on') { unlockAudio(); setTimeout(() => playTick('dm'), 60); }
+    openSettings();
+}
+
+function setCountBadge(id, n, notify) {
     const d = document.getElementById(id);
     if (!d) return;
     n = Number(n) || 0;
+    if (notify) {
+        const prev = badgePrev[id];
+        if (prev !== undefined && n > prev) playTick(id === 'dm-dot' ? 'dm' : 'bell');
+        badgePrev[id] = n;
+    }
     d.textContent = n > 9 ? '9+' : (n > 0 ? String(n) : '');
     d.classList.add('has-count');
     d.classList.toggle('hidden', n <= 0);
 }
 
-function setDmDot(n) {
-    setCountBadge('dm-dot', n === true ? 1 : n);
+function setDmDot(n, notify) {
+    setCountBadge('dm-dot', n === true ? 1 : n, notify);
 }
 
 async function refreshDmBadge() {
@@ -3044,7 +3088,7 @@ async function refreshDmBadge() {
             const cut = s ? Math.max(dmTs(s.read_at), dmTs(s.hidden_at)) : 0;
             return dmTs(m.created_at) > cut;
         }).length;
-        setDmDot(unread);
+        setDmDot(unread, true);
     } catch (err) {
         // الجداول لسه متعملتش: نوقف الفحص بدل ما نكرره
         stopDmBadge();
@@ -3058,6 +3102,7 @@ function startDmBadge() {
 }
 
 function stopDmBadge() {
+    delete badgePrev['dm-dot'];
     if (dmBadgeTimer) clearInterval(dmBadgeTimer);
     dmBadgeTimer = null;
 }
@@ -3094,6 +3139,11 @@ async function openSettings() {
             <div class="set-seg">${opt('everyone', 'الكل')}${opt('following', 'اللي بتابعهم')}${opt('nobody', 'محدش')}</div>
         </div>
         <button type="button" class="set-row" onclick="openBlockedList()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span><div class="set-t"><b>اللاعبين المحظورين</b></div>${chevL}</button>
+        <div class="set-sec">الصوت</div>
+        <div class="set-row col">
+            <div class="set-line"><span class="set-t"><b>صوت الإشعارات والرسائل</b><small>نغمة خفيفة لما يوصلك جديد والتطبيق مفتوح</small></span></div>
+            <div class="set-seg"><button type="button" class="${soundOn() ? 'on' : ''}" onclick="setSound('on')">شغّال</button><button type="button" class="${soundOn() ? '' : 'on'}" onclick="setSound('off')">مقفول</button></div>
+        </div>
         <div class="set-sec">الدعم</div>
         <button type="button" class="set-row" onclick="openFeedback()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7.5" x2="12" y2="11"/><circle cx="12" cy="13.6" r=".6" fill="currentColor"/></svg></span><div class="set-t"><b>شكوى أو اقتراح</b><small>بتوصل للإدارة مباشرة</small></div>${chevL}</button>
         <div class="set-sec">الحساب</div>
