@@ -2814,6 +2814,8 @@ function dmShowScreen() {
 }
 
 function closeMessages() {
+    dmCancelRecording();
+    dmStopPlayer();
     const s = dmEl('dm-screen');
     if (s) s.classList.add('hidden');
     stopDmChatPoll();
@@ -2837,6 +2839,8 @@ async function openMessages() {
 }
 
 function renderDmList() {
+    dmCancelRecording();
+    dmStopPlayer();
     dmView = 'list';
     dmPeer = null;
     stopDmChatPoll();
@@ -2857,7 +2861,7 @@ function dmRow(p, last, unread, meId, isBlocked) {
             <div class="dm-av">${avatarInner(p.avatar_url, name)}</div>
             <div class="dm-t">
                 <div class="dm-n"><span>${escapeHtml(name)}${vBadge(p)}</span>${last ? `<small>${escapeHtml(dmShort(last.created_at))}</small>` : ''}</div>
-                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + escapeHtml(last.body) : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
+                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + (last.voice_path ? '🎤 رسالة صوتية' : escapeHtml(last.body)) : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
             </div>
         </button>`;
 }
@@ -2868,7 +2872,7 @@ async function loadDmList() {
     const me = currentUser.id;
     try {
         const [msgRes, stRes, blkRes] = await Promise.all([
-            supabaseClient.from('dm_messages').select('id,sender_id,recipient_id,body,created_at')
+            supabaseClient.from('dm_messages').select('id,sender_id,recipient_id,body,created_at,voice_path,voice_secs')
                 .order('created_at', { ascending: false }).limit(300),
             supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me),
             supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me)
@@ -2934,6 +2938,8 @@ async function openChat(userId) {
     if (typeof closeUserProfile === 'function') closeUserProfile();
     closeSettings();
     dmShowScreen();
+    dmCancelRecording();
+    dmStopPlayer();
     dmView = 'chat';
     dmRenderKey = '';
     dmLastRaw = [];
@@ -2979,13 +2985,292 @@ async function openChat(userId) {
     }
 }
 
+// ==========================================
+// الرسائل الصوتية (اضغط مطوّلاً للتسجيل، سيب للإرسال، اسحب شمال للإلغاء، اسحب فوق للقفل)
+// ==========================================
+const DM_VOICE_MAX = 60;
+const DM_ICO = {
+    play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+    mic: '<svg class="ic-mic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    send: '<svg class="ic-send" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>',
+    trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    up: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+    chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>'
+};
+let dmRec = null;
+let dmPlayer = null;
+
+function dmCanRecord() {
+    return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+function dmFmtDur(s) {
+    s = Math.max(0, Math.round(s));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function dmInputChanged() {
+    const inp = dmEl('dm-input');
+    const mic = dmEl('dm-mic');
+    const send = dmEl('dm-send');
+    if (!inp || !send) return;
+    const has = inp.value.trim().length > 0;
+    if (mic) { mic.classList.toggle('hidden', has); send.classList.toggle('hidden', !has); }
+}
+
+function dmRecUI(on, locked) {
+    const c = dmEl('dm-composer');
+    if (!c) return;
+    c.classList.toggle('recording', !!on);
+    c.classList.toggle('locked', !!on && !!locked);
+    const bar = dmEl('dm-holdbar'); if (bar) bar.classList.toggle('hidden', !on);
+    const lk = dmEl('dm-lockpill'); if (lk) lk.classList.toggle('hidden', !on || !!locked);
+    const tr = dmEl('dm-rec-trash'); if (tr) tr.classList.toggle('hidden', !on || !locked);
+    const hint = dmEl('dm-rec-hint');
+    if (hint) hint.innerHTML = locked ? DM_ICO.lock + ' مقفول' : 'اسحب للإلغاء ' + DM_ICO.chev;
+    const mic = dmEl('dm-mic');
+    if (mic) { mic.style.transform = ''; if (!on) mic.classList.remove('hot'); }
+    if (lk) lk.classList.remove('hot');
+}
+
+function dmMicDown(e) {
+    const r = dmRec;
+    if (r && r.locked) { e.preventDefault(); dmFinishRec(true); return; }
+    if (r || dmBusy || !dmPeer) return;
+    e.preventDefault();
+    if (!dmCanRecord()) { showToast('المتصفح ده مش بيدعم التسجيل الصوتي', 'error'); return; }
+    const mic = e.currentTarget;
+    try { mic.setPointerCapture(e.pointerId); } catch (err) { /* مش مهم */ }
+    dmRec = {
+        peer: dmPeer.id, x0: e.clientX, y0: e.clientY, t0: Date.now(), recStart: 0,
+        state: 'starting', released: false, locked: false, done: false,
+        chunks: [], stream: null, rec: null, timer: null, mime: ''
+    };
+    dmStartRecording(dmRec);
+}
+
+async function dmStartRecording(r) {
+    let permBefore = 'unknown';
+    try { permBefore = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { /* مش كل المتصفحات */ }
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (err) {
+        console.error('Mic Error:', err);
+        if (dmRec === r) dmRec = null;
+        const n = err && err.name;
+        if (n === 'NotAllowedError' || n === 'SecurityError') showToast('المايك مقفول. فعّله للموقع ده من إعدادات المتصفح', 'error');
+        else if (n === 'NotFoundError') showToast('مفيش مايك في الجهاز', 'error');
+        else showToast('مش قادر أشغّل المايك', 'error');
+        return;
+    }
+    if (dmRec !== r || r.done || r.released || !dmPeer || dmPeer.id !== r.peer) {
+        stream.getTracks().forEach(t => t.stop());
+        if (dmRec === r) dmRec = null;
+        showToast(permBefore === 'prompt' ? 'اتفعل المايك، اضغط مطوّلاً تاني للتسجيل' : 'اضغط مطوّلاً للتسجيل', 'info');
+        return;
+    }
+    try {
+        const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+        const mime = cands.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const opts = { audioBitsPerSecond: 32000 };
+        if (mime) opts.mimeType = mime;
+        const rec = new MediaRecorder(stream, opts);
+        r.stream = stream; r.rec = rec; r.mime = rec.mimeType || mime || 'audio/webm';
+        rec.ondataavailable = ev => { if (ev.data && ev.data.size) r.chunks.push(ev.data); };
+        rec.start(250);
+        r.recStart = Date.now();
+        r.state = 'rec';
+        dmRecUI(true, false);
+        const t = dmEl('dm-rec-t'); if (t) t.textContent = '0:00';
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* مش مهم */ }
+        r.timer = setInterval(() => {
+            const sec = (Date.now() - r.recStart) / 1000;
+            const tt = dmEl('dm-rec-t'); if (tt) tt.textContent = dmFmtDur(sec);
+            if (sec >= DM_VOICE_MAX) dmFinishRec(true);
+        }, 200);
+    } catch (err) {
+        console.error('Recorder Error:', err);
+        stream.getTracks().forEach(t => t.stop());
+        if (dmRec === r) dmRec = null;
+        dmRecUI(false);
+        showToast('مش قادر أبدأ التسجيل على الجهاز ده', 'error');
+    }
+}
+
+function dmMicMove(e) {
+    const r = dmRec;
+    if (!r || r.locked || r.done || r.state !== 'rec') return;
+    const dx = e.clientX - r.x0;
+    const dy = r.y0 - e.clientY;
+    const mic = dmEl('dm-mic');
+    if (mic) mic.style.transform = 'translate(' + Math.max(-120, Math.min(0, dx)) + 'px,' + (-Math.max(0, Math.min(90, dy))) + 'px) scale(1.2)';
+    const lk = dmEl('dm-lockpill'); if (lk) lk.classList.toggle('hot', dy > 35);
+    if (dx < -90) { dmFinishRec(false); showToast('اتلغى التسجيل', 'info'); return; }
+    if (dy > 70) {
+        r.locked = true;
+        dmRecUI(true, true);
+        try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* مش مهم */ }
+    }
+}
+
+function dmMicUp() {
+    const r = dmRec;
+    if (!r || r.locked || r.done) return;
+    if (r.state === 'starting') { r.released = true; return; }
+    if (Date.now() - r.t0 < 1000) { dmFinishRec(false); showToast('اضغط مطوّلاً للتسجيل', 'info'); return; }
+    dmFinishRec(true);
+}
+
+function dmMicCancel() {
+    const r = dmRec;
+    if (!r || r.locked || r.done) return;
+    if (r.state === 'starting') { r.released = true; return; }
+    dmFinishRec(false);
+    showToast('اتلغى التسجيل', 'info');
+}
+
+async function dmFinishRec(send) {
+    const r = dmRec;
+    if (!r || r.done) return;
+    r.done = true;
+    if (r.timer) clearInterval(r.timer);
+    const secs = r.recStart ? Math.round((Date.now() - r.recStart) / 1000) : 0;
+    let stopped = Promise.resolve();
+    if (r.rec && r.rec.state !== 'inactive') {
+        stopped = new Promise(res => { r.rec.onstop = res; });
+        try { r.rec.stop(); } catch (e) { /* خلاص */ }
+    }
+    if (r.stream) { try { r.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* خلاص */ } }
+    dmRecUI(false);
+    await stopped;
+    if (dmRec === r) dmRec = null;
+    if (!send) return;
+    if (secs < 1 || !r.chunks.length) { showToast('اضغط مطوّلاً للتسجيل', 'info'); return; }
+    if (!dmPeer || dmPeer.id !== r.peer) return;
+    const type = (r.mime || 'audio/webm').split(';')[0];
+    await dmSendVoice(new Blob(r.chunks, { type }), Math.min(DM_VOICE_MAX, Math.max(1, secs)), r.peer);
+}
+
+function dmCancelRecording() {
+    if (dmRec && !dmRec.done) {
+        if (dmRec.state === 'starting') { dmRec.released = true; }
+        else dmFinishRec(false);
+    }
+}
+
+async function dmSendVoice(blob, secs, peerId) {
+    if (dmBusy) return;
+    dmBusy = true;
+    const me = currentUser.id;
+    const ext = blob.type.indexOf('mp4') !== -1 ? 'mp4' : (blob.type.indexOf('ogg') !== -1 ? 'ogg' : 'webm');
+    const path = me + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    try {
+        const up = await supabaseClient.storage.from('dm-voice').upload(path, blob, { contentType: blob.type, cacheControl: '3600', upsert: false });
+        if (up.error) throw up.error;
+        const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: peerId, body: '', voice_path: path, voice_secs: secs });
+        if (error) {
+            try { await supabaseClient.storage.from('dm-voice').remove([path]); } catch (e) { /* خلاص */ }
+            throw error;
+        }
+        dmBusy = false;
+        await refreshChat(true);
+    } catch (err) {
+        console.error('Send Voice Error:', err);
+        const m = String((err && err.message) || '');
+        if (m.indexOf('rate_limit') !== -1) showToast('بتبعت بسرعة، استنى شوية', 'error');
+        else if (m.toLowerCase().indexOf('bucket') !== -1 || m.indexOf('voice_path') !== -1) showToast('الرسايل الصوتية لسه ما اتفعلتش (محتاجة SQL)', 'error');
+        else if ((err && (err.code === '42501' || err.statusCode === '403')) || m.toLowerCase().indexOf('row-level security') !== -1 || m.toLowerCase().indexOf('unauthorized') !== -1) {
+            showToast('مش متاح تبعت رسايل للاعب ده دلوقتي', 'error');
+            try {
+                const st = await supabaseClient.rpc('dm_chat_status', { p_other: peerId });
+                renderDmComposer(st.data);
+            } catch (e) { /* تجاهل */ }
+        } else showToast('الرسالة الصوتية ما اتبعتتش، جرب تاني', 'error');
+    } finally {
+        dmBusy = false;
+    }
+}
+
+function dmVoiceBubble(m, me) {
+    const secs = Number(m.voice_secs) || 0;
+    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-secs="${secs}">
+        <div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoice('${escapeHtml(m.id)}','${escapeHtml(m.voice_path)}',${secs})">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
+        <small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+}
+
+function dmSyncPlayerUI() {
+    document.querySelectorAll('.dm-b.voice').forEach(el => {
+        const secs = Number(el.dataset.secs) || 0;
+        const fill = el.querySelector('.vt i');
+        const btn = el.querySelector('.vp');
+        const d = el.querySelector('.vd');
+        const on = dmPlayer && el.dataset.vid === dmPlayer.id;
+        if (on) {
+            const cur = dmPlayer.audio.currentTime || 0;
+            if (fill) fill.style.width = (secs ? Math.min(100, cur / secs * 100) : 0) + '%';
+            if (btn) btn.innerHTML = dmPlayer.audio.paused ? DM_ICO.play : DM_ICO.pause;
+            if (d) d.textContent = dmFmtDur(cur);
+        } else {
+            if (fill) fill.style.width = '0';
+            if (btn) btn.innerHTML = DM_ICO.play;
+            if (d) d.textContent = dmFmtDur(secs);
+        }
+    });
+}
+
+function dmStopPlayer() {
+    if (dmPlayer) {
+        const a = dmPlayer.audio;
+        dmPlayer = null;
+        try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* خلاص */ }
+    }
+    dmSyncPlayerUI();
+}
+
+async function dmPlayVoice(id, path, secs) {
+    if (dmPlayer && dmPlayer.id === id) {
+        if (dmPlayer.audio.paused) { try { await dmPlayer.audio.play(); } catch (e) { /* خلاص */ } }
+        else dmPlayer.audio.pause();
+        dmSyncPlayerUI();
+        return;
+    }
+    dmStopPlayer();
+    try {
+        const { data, error } = await supabaseClient.storage.from('dm-voice').createSignedUrl(path, 3600);
+        if (error || !data || !data.signedUrl) throw (error || new Error('no url'));
+        const a = new Audio(data.signedUrl);
+        a.preload = 'auto';
+        dmPlayer = { id, audio: a };
+        a.ontimeupdate = dmSyncPlayerUI;
+        a.onplay = dmSyncPlayerUI;
+        a.onpause = dmSyncPlayerUI;
+        a.onended = dmStopPlayer;
+        a.onerror = () => { showToast('مش قادر أشغّل الرسالة الصوتية', 'error'); dmStopPlayer(); };
+        dmSyncPlayerUI();
+        await a.play();
+    } catch (err) {
+        console.error('Play Voice Error:', err);
+        showToast('مش قادر أشغّل الرسالة الصوتية', 'error');
+        dmStopPlayer();
+    }
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && dmRec && !dmRec.done) { dmCancelRecording(); showToast('اتلغى التسجيل لأنك خرجت من التطبيق', 'info'); }
+});
+
 function renderDmComposer(status) {
     const c = dmEl('dm-composer');
     if (!c) return;
     if (status === 'ok') {
+        const canRec = dmCanRecord();
         c.innerHTML = `
-            <input id="dm-input" type="text" maxlength="1000" placeholder="اكتب رسالة..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendDm();}">
-            <button type="button" id="dm-send" class="dm-send" aria-label="إرسال" onclick="sendDm()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>`;
+            ${canRec ? `<button type="button" id="dm-mic" class="dm-mic" aria-label="تسجيل صوتي" onpointerdown="dmMicDown(event)" onpointermove="dmMicMove(event)" onpointerup="dmMicUp(event)" onpointercancel="dmMicCancel(event)" oncontextmenu="return false">${DM_ICO.mic}${DM_ICO.send}</button>
+            <div id="dm-holdbar" class="dm-holdbar hidden" oncontextmenu="return false"><i class="rd"></i><span class="rt" id="dm-rec-t">0:00</span><span class="hint" id="dm-rec-hint"></span><button type="button" id="dm-rec-trash" class="rc hidden" aria-label="إلغاء" onclick="dmFinishRec(false)">${DM_ICO.trash}</button></div>
+            <div id="dm-lockpill" class="dm-lock hidden">${DM_ICO.lock}${DM_ICO.up}</div>` : ''}
+            <input id="dm-input" type="text" maxlength="1000" placeholder="اكتب رسالة..." autocomplete="off" oninput="dmInputChanged()" onkeydown="if(event.key==='Enter'){event.preventDefault();sendDm();}">
+            <button type="button" id="dm-send" class="dm-send${canRec ? ' hidden' : ''}" aria-label="إرسال" onclick="sendDm()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>`;
     } else if (status === 'blocked_by_me') {
         c.innerHTML = '<div class="dm-block-bar"><div class="dm-note">انت حاظر اللاعب ده.</div><button type="button" class="btn-unblock" onclick="dmUnblockPeer()">إلغاء الحظر</button></div>';
     } else {
@@ -3014,7 +3299,7 @@ async function refreshChat(first) {
     const peer = dmPeer.id;
     try {
         const { data, error } = await supabaseClient.from('dm_messages')
-            .select('id,sender_id,recipient_id,body,created_at')
+            .select('id,sender_id,recipient_id,body,created_at,voice_path,voice_secs')
             .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
             .order('created_at', { ascending: false }).limit(200);
         if (error) throw error;
@@ -3032,9 +3317,11 @@ async function refreshChat(first) {
             msgs.forEach(m => {
                 const day = dmDayLabel(m.created_at);
                 if (day !== lastDay) { html += `<div class="dm-day">${escapeHtml(day)}</div>`; lastDay = day; }
-                html += `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+                html += m.voice_path ? dmVoiceBubble(m, me)
+                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
             });
             box.innerHTML = html;
+            dmSyncPlayerUI();
             if (nearBottom) box.scrollTop = box.scrollHeight;
         }
         const latestIn = msgs.filter(m => m.recipient_id === me).reduce((a, m) => Math.max(a, dmTs(m.created_at)), 0);
@@ -3063,6 +3350,7 @@ async function sendDm() {
         const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: dmPeer.id, body: text });
         if (error) throw error;
         inp.value = '';
+        dmInputChanged();
         dmBusy = false;
         await refreshChat(true);
     } catch (err) {
@@ -3153,7 +3441,7 @@ async function submitDmReport() {
     const myName = (userProfile && userProfile.full_name) || 'أنا';
     const pName = dmPeer.full_name || 'اللاعب';
     const ctx = dmLastRaw.slice(0, 6).reverse()
-        .map(m => (m.sender_id === me ? myName : pName) + ': ' + m.body).join('\n').slice(0, 1900);
+        .map(m => (m.sender_id === me ? myName : pName) + ': ' + (m.voice_path ? '[رسالة صوتية]' : m.body)).join('\n').slice(0, 1900);
     const btn = dmEl('dm-report-send');
     btn.disabled = true;
     try {
