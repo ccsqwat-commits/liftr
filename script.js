@@ -2043,17 +2043,34 @@ async function fetchNotifications() {
     ]);
     if (reqRes.error) throw reqRes.error;
     if (recRes.error) throw recRes.error;
-    return { requests: reqRes.data || [], reviews: recRes.data || [] };
+
+    // إعجابات على أرقامه (لو جدول post_likes مش موجود، نتجاهلها من غير ما نبوّظ باقي الإشعارات)
+    let likeRows = [];
+    if (likesAvailable) {
+        try {
+            const likeRes = await supabaseClient.from('post_likes')
+                .select('record_id, user_id, created_at, profiles!post_likes_user_id_fkey(full_name, is_verified, avatar_url), records!inner(user_id, weight_kg, reps, exercises!records_exercise_id_fkey(name))')
+                .eq('records.user_id', currentUser.id)
+                .neq('user_id', currentUser.id)
+                .order('created_at', { ascending: false }).limit(15);
+            if (likeRes.error) throw likeRes.error;
+            likeRows = likeRes.data || [];
+        } catch (e) {
+            console.error('Likes Notif Error:', e);
+        }
+    }
+    return { requests: reqRes.data || [], reviews: recRes.data || [], likes: likeRows };
 }
 
 async function refreshBell() {
     if (!currentUser) return;
     try {
-        const { requests, reviews } = await fetchNotifications();
+        const { requests, reviews, likes } = await fetchNotifications();
         const seen = Number(localStorage.getItem(seenKey()) || 0);
         const newReview = reviews.some(r => new Date(r.reviewed_at).getTime() > seen);
+        const newLike = likes.some(l => new Date(l.created_at).getTime() > seen);
         const dot = document.getElementById('bell-dot');
-        if (dot) dot.classList.toggle('hidden', !(requests.length > 0 || newReview));
+        if (dot) dot.classList.toggle('hidden', !(requests.length > 0 || newReview || newLike));
     } catch (err) {
         console.error('Bell Error:', err);
     }
@@ -2076,7 +2093,7 @@ async function openNotifications() {
     modal.classList.remove('hidden');
     list.innerHTML = '<div class="search-note">بيحمّل...</div>';
     try {
-        const { requests, reviews } = await fetchNotifications();
+        const { requests, reviews, likes } = await fetchNotifications();
         localStorage.setItem(seenKey(), String(Date.now()));
 
         let html = '';
@@ -2105,6 +2122,21 @@ async function openNotifications() {
                     <div class="user-meta">
                         <h4>${ok ? 'اتوثق رقمك' : 'اترفض رقمك'}</h4>
                         <p>${escapeHtml(name)} • ${escapeHtml(r.weight_kg)} كجم × ${escapeHtml(r.reps)} • ${escapeHtml(timeAgo(r.reviewed_at))}</p>
+                    </div>
+                </div>`;
+        });
+        likes.forEach(l => {
+            const p = l.profiles || {};
+            const rec = l.records || {};
+            const exName = rec.exercises ? rec.exercises.name : 'تمرين';
+            html += `
+                <div class="list-card notif-item">
+                    <div class="list-left">
+                        <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
+                        <div class="user-meta">
+                            <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)} عمل إعجاب على رقمك</h4>
+                            <p>${escapeHtml(exName)} • ${escapeHtml(rec.weight_kg)} كجم × ${escapeHtml(rec.reps)} • ${escapeHtml(timeAgo(l.created_at))}</p>
+                        </div>
                     </div>
                 </div>`;
         });
