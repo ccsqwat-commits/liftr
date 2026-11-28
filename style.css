@@ -2013,3 +2013,7 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 .gear-btn{width:auto;min-width:44px;height:auto;padding:5px 6px 4px;flex-direction:column;gap:3px;border-radius:12px;opacity:1}
 .gear-btn svg{width:22px;height:22px}
 .gear-btn::after{content:"الإعدادات";font-size:9px;font-weight:600;line-height:1;color:var(--text-muted)}
+
+/* ---------- وسم "محظور" في قايمة الرسايل ---------- */
+.dm-blk{flex:none;font-style:normal;font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;border:1px solid var(--border);color:var(--text-muted);background:var(--bg-card)}
+.dm-row.blocked .dm-av{opacity:.55}
