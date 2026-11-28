@@ -2692,15 +2692,15 @@ function renderDmList() {
     loadDmList();
 }
 
-function dmRow(p, last, unread, meId) {
+function dmRow(p, last, unread, meId, isBlocked) {
     const name = p.full_name || 'عضو';
     const mine = last && last.sender_id === meId;
     return `
-        <button type="button" class="dm-row${unread ? ' unread' : ''}" onclick="openChat('${escapeHtml(p.id)}')">
+        <button type="button" class="dm-row${unread ? ' unread' : ''}${isBlocked ? ' blocked' : ''}" onclick="openChat('${escapeHtml(p.id)}')">
             <div class="dm-av">${avatarInner(p.avatar_url, name)}</div>
             <div class="dm-t">
                 <div class="dm-n"><span>${escapeHtml(name)}${vBadge(p)}</span>${last ? `<small>${escapeHtml(dmShort(last.created_at))}</small>` : ''}</div>
-                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + escapeHtml(last.body) : escapeHtml(p.gym_name || '')}</span>${unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : ''}</div>
+                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + escapeHtml(last.body) : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
             </div>
         </button>`;
 }
@@ -2725,11 +2725,10 @@ async function loadDmList() {
         const order = [];
         (msgRes.data || []).forEach(m => {
             const other = m.sender_id === me ? m.recipient_id : m.sender_id;
-            if (blocked.has(other)) return;
             const s = st[other];
             if (s && s.hidden_at && dmTs(m.created_at) <= dmTs(s.hidden_at)) return;
             if (!convos[other]) { convos[other] = { last: m, unread: 0 }; order.push(other); }
-            if (m.recipient_id === me && (!s || !s.read_at || dmTs(m.created_at) > dmTs(s.read_at))) convos[other].unread++;
+            if (!blocked.has(other) && m.recipient_id === me && (!s || !s.read_at || dmTs(m.created_at) > dmTs(s.read_at))) convos[other].unread++;
         });
         if (order.length === 0) {
             box.innerHTML = '<div class="empty-state compact"><h3>مفيش رسايل لسه</h3><p>ادخل على بروفايل أي لاعب واضغط "رسالة"، أو دوّر على اسمه فوق.</p></div>';
@@ -2740,7 +2739,7 @@ async function loadDmList() {
         const pm = {};
         (profs || []).forEach(p => { pm[p.id] = p; });
         if (dmView !== 'list') return;
-        box.innerHTML = order.map(id => dmRow(pm[id] || { id, full_name: 'عضو' }, convos[id].last, convos[id].unread, me)).join('');
+        box.innerHTML = order.map(id => dmRow(pm[id] || { id, full_name: 'عضو' }, convos[id].last, convos[id].unread, me, blocked.has(id))).join('');
         setDmDot(order.reduce((a, id) => a + (convos[id].unread || 0), 0));
     } catch (err) {
         console.error('DM List Error:', err);
@@ -3075,15 +3074,18 @@ async function refreshDmBadge() {
     if (!currentUser) return;
     try {
         const me = currentUser.id;
-        const [mRes, sRes] = await Promise.all([
+        const [mRes, sRes, bRes] = await Promise.all([
             supabaseClient.from('dm_messages').select('sender_id,created_at').eq('recipient_id', me)
                 .order('created_at', { ascending: false }).limit(60),
-            supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me)
+            supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me),
+            supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me)
         ]);
         if (mRes.error) throw mRes.error;
         const st = {};
         (sRes.data || []).forEach(s => { st[s.other_id] = s; });
+        const bset = new Set(((bRes && bRes.data) || []).map(b => b.blocked_id));
         const unread = (mRes.data || []).filter(m => {
+            if (bset.has(m.sender_id)) return false;
             const s = st[m.sender_id];
             const cut = s ? Math.max(dmTs(s.read_at), dmTs(s.hidden_at)) : 0;
             return dmTs(m.created_at) > cut;
