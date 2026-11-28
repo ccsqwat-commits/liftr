@@ -6,15 +6,20 @@
     <title>LIFTR | Gym Rivals Pro</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMwOTBBMEYiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNTAgOTYpIHNjYWxlKDMuMikiPjxnIHRyYW5zZm9ybT0ic2tld1goLTE2KSB0cmFuc2xhdGUoMTggMCkiPjxwYXRoIGQ9Ik0wIDBIMjRWNzRINTJMNDYgMTAwSDBaIiBmaWxsPSIjRjRGNEY1Ii8+PHBhdGggZD0iTTUyIDc0TDQ2IDEwMEg3NEw4MCA3NFoiIGZpbGw9IiNGMDIwM0QiLz48L2c+PC9nPjwvc3ZnPg==">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#090A0F">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="dirA pV1">
 
     <!-- 1. شاشة تسجيل الدخول / إنشاء الحساب -->
     <div id="auth-screen" class="auth-container">
         <div class="auth-brand">
-            <img src="1000235429.jpg" alt="LIFTR Logo" class="auth-logo" onerror="this.style.display='none'; document.getElementById('auth-fallback-logo').style.display='block';">
+            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NjYgMTA0IiB3aWR0aD0iNDY2IiBoZWlnaHQ9IjEwNCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMikgc2tld1goLTE2KSIgPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgMCkiPjxwYXRoIGQ9Ik0wIDBIMjRWNzRINTJMNDYgMTAwSDBaIiBmaWxsPSIjRjRGNEY1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCAwKSI+PHBhdGggZD0iTTUyIDc0TDQ2IDEwMEg3NEw4MCA3NFoiIGZpbGw9IiNGMDIwM0QiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5NCAwKSI+PHBhdGggZD0iTTAgMjhIMjZWMTAwSDBaIiBmaWxsPSIjRjRGNEY1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTQgMCkiPjxwYXRoIGQ9Ik0wIDBIMjZWMjJIMFoiIGZpbGw9IiNGMDIwM0QiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMzQgMCkiPjxwYXRoIGQ9Ik0wIDBINzZWMjJIMjRWMTAwSDBaIiBmaWxsPSIjRjRGNEY1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTM0IDApIj48cGF0aCBkPSJNMjQgNDRINjRWNjRIMjRaIiBmaWxsPSIjRjAyMDNEIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjI0IDApIj48cGF0aCBkPSJNMCAwSDg0VjIySDU4VjEwMEgzMlYyMkgwWiIgZmlsbD0iI0Y0RjRGNSIgZmlsbC1ydWxlPSJldmVub2RkIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMyMiAwKSI+PHBhdGggZD0iTTAgMEg1MlYyMkgyNFY0Mkg1MEw0OCA2MkgyNFYxMDBIMFoiIGZpbGw9IiNGNEY0RjUiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMjIgMCkiPjxwYXRoIGQ9Ik01MiAwSDYwTDg2IDEyVjQ0TDY2IDYySDQ4TDYwIDQ0VjI4TDUyIDIyWiIgZmlsbD0iI0YwMjAzRCIgZmlsbC1ydWxlPSJldmVub2RkIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMyMiAwKSI+PHBhdGggZD0iTTQ0IDYySDcyTDEwNCAxMDBINzZaIiBmaWxsPSIjRjAyMDNEIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PC9nPjwvc3ZnPg==" alt="LIFTR Logo" class="auth-logo" onerror="this.style.display='none'; document.getElementById('auth-fallback-logo').style.display='block';">
             <h1 id="auth-fallback-logo" class="auth-logo-text" style="display:none;">LIFTR</h1>
             <p class="auth-tagline">EARN YOUR RANK</p>
         </div>
@@ -71,7 +76,7 @@
         <header class="app-header">
             <div class="header-brand">
                 <div class="brand-logo-container">
-                    <img src="1000235429.jpg" alt="LIFTR Logo" class="brand-logo" onerror="this.style.display='none'; document.getElementById('logo-fallback-text').style.display='inline-block';">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NjYgMTA0IiB3aWR0aD0iNDY2IiBoZWlnaHQ9IjEwNCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMikgc2tld1goLTE2KSIgPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgMCkiPjxwYXRoIGQ9Ik0wIDBIMjRWNzRINTJMNDYgMTAwSDBaIiBmaWxsPSIjRjRGNEY1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCAwKSI+PHBhdGggZD0iTTUyIDc0TDQ2IDEwMEg3NEw4MCA3NFoiIGZpbGw9IiNGMDIwM0QiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5NCAwKSI+PHBhdGggZD0iTTAgMjhIMjZWMTAwSDBaIiBmaWxsPSIjRjRGNEY1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTQgMCkiPjxwYXRoIGQ9Ik0wIDBIMjZWMjJIMFoiIGZpbGw9IiNGMDIwM0QiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMzQgMCkiPjxwYXRoIGQ9Ik0wIDBINzZWMjJIMjRWMTAwSDBaIiBmaWxsPSIjRjRGNEY1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTM0IDApIj48cGF0aCBkPSJNMjQgNDRINjRWNjRIMjRaIiBmaWxsPSIjRjAyMDNEIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjI0IDApIj48cGF0aCBkPSJNMCAwSDg0VjIySDU4VjEwMEgzMlYyMkgwWiIgZmlsbD0iI0Y0RjRGNSIgZmlsbC1ydWxlPSJldmVub2RkIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMyMiAwKSI+PHBhdGggZD0iTTAgMEg1MlYyMkgyNFY0Mkg1MEw0OCA2MkgyNFYxMDBIMFoiIGZpbGw9IiNGNEY0RjUiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMjIgMCkiPjxwYXRoIGQ9Ik01MiAwSDYwTDg2IDEyVjQ0TDY2IDYySDQ4TDYwIDQ0VjI4TDUyIDIyWiIgZmlsbD0iI0YwMjAzRCIgZmlsbC1ydWxlPSJldmVub2RkIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMyMiAwKSI+PHBhdGggZD0iTTQ0IDYySDcyTDEwNCAxMDBINzZaIiBmaWxsPSIjRjAyMDNEIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L2c+PC9nPjwvc3ZnPg==" alt="LIFTR Logo" class="brand-logo" onerror="this.style.display='none'; document.getElementById('logo-fallback-text').style.display='inline-block';">
                     <span id="logo-fallback-text" class="logo-fallback" style="display:none;">LIFTR</span>
                 </div>
                 <span class="gym-title" id="app-header-gym">جيمك</span>
@@ -79,10 +84,10 @@
             <div class="header-actions">
                 <button class="header-icon-btn" id="bell-btn" aria-label="الإشعارات" onclick="openNotifications()">
                     <span id="bell-dot" class="notification-dot hidden"></span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 </button>
                 <button class="header-icon-btn" onclick="handleLogout()" title="تسجيل الخروج">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF1744" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF1744" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                 </button>
             </div>
         </header>
@@ -95,7 +100,11 @@
                 </div>
                 <div id="search-results" class="ranking-list hidden"></div>
                 <div id="leaderboard-main">
-                <div id="suggestions-box" class="hidden"></div>
+                <div class="seg-control" id="lb-scope" role="tablist">
+                    <button type="button" class="seg-btn active" onclick="setLbScope(this,'all')">الكل</button>
+                    <button type="button" class="seg-btn" onclick="setLbScope(this,'gym')">جيمي</button>
+                    <button type="button" class="seg-btn" onclick="setLbScope(this,'weight')">فئة وزني</button>
+                </div>
                 <div class="filter-carousel">
                     <button class="chip-item active" onclick="filterMuscleGroup(this, 'all')">الكل</button>
                     <button class="chip-item" onclick="filterMuscleGroup(this, 'arms')">ذراعين</button>
@@ -105,82 +114,98 @@
                     <button class="chip-item" onclick="filterMuscleGroup(this, 'legs')">أرجل</button>
                 </div>
                 <div class="exercise-carousel" id="exercises-carousel-container"></div>
-                <div class="target-banner">
-                    <div class="target-header">
-                        <span class="target-tag">🎯 المنافس المباشر</span>
-                        <span class="target-gap" id="target-gap-text">سجل رقمك الأول!</span>
-                    </div>
-                    <div class="target-title" id="target-banner-title">ترتيبك — لا يوجد منافسين حالياً</div>
-                    <div class="target-footer">
-                        <span class="target-weight-info" id="target-current-weight">لا يوجد أوزان مسجلة</span>
-                        <button class="btn-action-sm" onclick="switchTab('nav-rank', 'tab-record')">سجل الآن ⚔️</button>
-                    </div>
-                </div>
+                <div id="lb-hero"></div>
                 <div class="podium-container" id="podium-section"></div>
                 <div class="ranking-list" id="leaderboard-list-container"></div>
+                <div id="suggestions-box" class="hidden"></div>
                 </div>
             </div>
 
             <div id="tab-feed" class="animated-tab hidden">
-                <div class="section-header"><h3>آخر نشاطات وبطولات الفرع 🔥</h3></div>
-                <div id="feed-empty-state" style="text-align:center; padding:60px 20px; color:var(--text-sub);">
-                    <h2 style="font-size: 40px; margin-bottom: 10px; opacity: 0.5;">📭</h2>
-                    <h3 style="font-size: 15px; color: var(--text-main); margin-bottom: 6px;">لا توجد نشاطات بعد</h3>
-                    <p style="font-size: 12px;">عندما تسجل أرقاماً قياسية، ستظهر هنا فوراً.</p>
+                <div class="section-header"><h3>آخر النشاطات</h3></div>
+                <div id="feed-empty-state" class="empty-state" style="display:none;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>
+                    <h3>مفيش نشاطات لسه</h3>
+                    <p>أول ما حد يسجل رقم هيظهر هنا.</p>
                 </div>
             </div>
 
             <div id="tab-record" class="animated-tab hidden">
-                <div class="form-title-area">
-                    <h3>توثيق رقم قياسي جديد (PR)</h3>
-                    <p>ارفع فيديو التمرين لترتيب اسمك في قائمة أبطال الجيم</p>
+                <div id="pr-progress-wrap" class="pr-progress-wrap">
+                    <div class="pr-progress-top"><h3 id="pr-step-title">اختار التمرين</h3><span id="pr-step-count">خطوة 1 من 4</span></div>
+                    <div class="pr-progress" id="pr-progress"><span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
                 </div>
-                <form onsubmit="handlePRSubmit(event)">
-                    <div class="form-group">
-                        <label class="form-label" for="pr-exercise-select">اختر التمرين</label>
-                        <select class="form-control" id="pr-exercise-select">
-                            <option value="1">ترايسبس بوش داون</option>
-                            <option value="2">بايسبس كيرل بار</option>
-                            <option value="3">Bench Press (بنش فلات)</option>
-                            <option value="4">سحب عالي (Lat Pulldown)</option>
-                            <option value="5">Squat (اسكوات)</option>
-                        </select>
+                <form onsubmit="handlePRSubmit(event)" novalidate>
+                    <select id="pr-exercise-select" class="hidden"><option value="">اختار التمرين</option></select>
+
+                    <div class="pr-step" data-step="1">
+                        <div class="pr-ex-grid" id="pr-ex-grid"></div>
+                        <div class="pr-nav"><button type="button" class="btn-primary-block" onclick="nextPrStep()">التالي</button></div>
                     </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label class="form-label" for="pr-weight-input">الوزن (KG)</label>
-                            <input type="number" step="0.5" min="1" class="form-control" placeholder="مثال: 55" required id="pr-weight-input">
+
+                    <div class="pr-step hidden" data-step="2">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="pr-weight-input">الوزن (KG)</label>
+                                <input type="number" inputmode="decimal" step="0.5" min="1" class="form-control big-input" placeholder="100" id="pr-weight-input">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="pr-reps-input">التكرارات</label>
+                                <input type="number" inputmode="numeric" min="1" class="form-control big-input" placeholder="1" id="pr-reps-input">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label class="form-label" for="pr-reps-input">التكرارات (Reps)</label>
-                            <input type="number" min="1" class="form-control" placeholder="مثال: 1" id="pr-reps-input" required>
-                        </div>
+                        <div class="pr-nav two"><button type="button" class="btn-ghost" onclick="prevPrStep()">رجوع</button><button type="button" class="btn-primary-block" onclick="nextPrStep()">التالي</button></div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">فيديو التوثيق</label>
+
+                    <div class="pr-step hidden" data-step="3">
                         <input type="file" id="video-upload-input" accept="video/*" style="display: none;" onchange="handleVideoSelected(this)">
                         <div class="upload-dropzone" id="upload-zone" onclick="triggerVideoUpload()">
-                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                             <div class="upload-title" id="upload-status-title">اضغط لاختيار فيديو التمرين من المعرض</div>
-                            <div class="upload-subtitle">أقصى مدة: 30 ثانية • صيغة MP4 / MOV</div>
+                            <div class="upload-subtitle">فيديو واضح للرفعة كاملة، لحد 50 ميجا</div>
                         </div>
+                        <div id="pr-video-wrap" class="pr-video-wrap hidden">
+                            <video id="pr-video-preview" controls playsinline muted preload="metadata"></video>
+                            <button type="button" class="btn-ghost sm" onclick="triggerVideoUpload()">غيّر الفيديو</button>
+                        </div>
+                        <div class="pr-nav two"><button type="button" class="btn-ghost" onclick="prevPrStep()">رجوع</button><button type="button" class="btn-primary-block" onclick="nextPrStep()">التالي</button></div>
                     </div>
-                    <button type="submit" class="btn-primary-block">إرسال الفيديو للتحقق والكابتن المراجع 🚀</button>
+
+                    <div class="pr-step hidden" data-step="4">
+                        <div class="review-card">
+                            <div class="rv-row"><span>التمرين</span><b id="pr-review-ex">—</b></div>
+                            <div class="rv-row"><span>الوزن</span><b><span id="pr-review-weight">—</span> kg</b></div>
+                            <div class="rv-row"><span>التكرارات</span><b id="pr-review-reps">—</b></div>
+                            <video id="pr-review-video" class="rv-video" controls playsinline muted preload="metadata"></video>
+                        </div>
+                        <p class="review-note">هيتراجع من الكابتن قبل ما يدخل الترتيب.</p>
+                        <div class="pr-nav two"><button type="button" class="btn-ghost" onclick="prevPrStep()">رجوع</button><button type="submit" class="btn-primary-block">إرسال للمراجعة</button></div>
+                    </div>
+
+                    <div class="pr-step hidden" data-step="done">
+                        <div class="status-panel">
+                            <span class="sp-ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                            <h3>الرقم اتبعت</h3>
+                            <p>حالته دلوقتي</p>
+                            <span class="rec-status wait">قيد المراجعة</span>
+                            <p class="sp-note">هتلاقيه في بروفايلك، ولما يتعتمد يدخل الترتيب.</p>
+                        </div>
+                        <div class="pr-nav two"><button type="button" class="btn-ghost" onclick="resetPrWizard()">سجّل رقم تاني</button><button type="button" class="btn-primary-block" onclick="switchTab('nav-profile','tab-profile')">شوف بروفايلي</button></div>
+                    </div>
                 </form>
             </div>
 
             <div id="tab-challenges" class="animated-tab hidden">
-                <div class="section-header"><h3>التحديات المباشرة القائمة ⚔️</h3></div>
+                <div class="section-header"><h3>التحديات المباشرة القائمة</h3></div>
                 <div id="challenges-list"></div>
                 <div id="challenges-empty-state" style="text-align:center; padding:60px 20px; color:var(--text-sub);">
-                    <h2 style="font-size: 40px; margin-bottom: 10px; opacity: 0.5;">🛡️</h2>
-                    <h3 style="font-size: 15px; color: var(--text-main); margin-bottom: 6px;">التحديات جاية قريب 🔥</h3>
+                    <h3 style="font-size: 15px; color: var(--text-main); margin-bottom: 6px;">التحديات جاية قريب</h3>
                     <p style="font-size: 12px; line-height: 1.8;">قريباً تتحدى صاحبك: تحدد تمرين ووزن، وهو يقبل من الإشعارات، والأرقام الموثقة تحسم مين كسب.</p>
                 </div>
             </div>
 
             <div id="tab-admin" class="animated-tab hidden">
-                <div class="section-header"><h3>مراجعة الأرقام المستنية 🛡️</h3></div>
+                <div class="section-header"><h3>مراجعة الأرقام المستنية</h3></div>
                 <button class="btn-edit-profile" onclick="closeAdminTab()" style="margin-bottom:12px;">← رجوع للبروفايل</button>
                 <div id="admin-queue"></div>
             </div>
@@ -189,15 +214,15 @@
                 <div class="profile-header-card">
                     <div class="profile-avatar-wrapper">
                         <div class="profile-avatar-lg" id="profile-avatar-char">م</div>
-                        <button type="button" class="avatar-edit-btn" aria-label="تغيير الصورة" onclick="triggerAvatarPick()">📷</button>
+                        <button type="button" class="avatar-edit-btn" aria-label="تغيير الصورة" onclick="triggerAvatarPick()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
                         <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="onAvatarFilePicked(this)">
                     </div>
                     <div class="profile-title-area">
                         <h3 class="profile-name" id="profile-name-text">مستخدم جديد</h3>
-                        <p class="profile-gym-tag" id="user-gym-name">📍 لم يتم تحديد الجيم</p>
+                        <p class="profile-gym-tag" id="user-gym-name">لم يتم تحديد الجيم</p>
                         <p class="profile-bio" id="user-bio-text">لا يوجد بايو</p>
                         <div class="profile-actions-row">
-                            <button class="btn-edit-profile" onclick="openEditProfileModal()">✏️ تعديل البروفايل والجيم</button>
+                            <button class="btn-edit-profile" onclick="openEditProfileModal()">تعديل البروفايل والجيم</button>
                             <button id="admin-open-btn" class="btn-edit-profile hidden" onclick="openAdminTab()">🛡️ مراجعة الأرقام</button>
                         </div>
                     </div>
@@ -207,14 +232,13 @@
                         <div class="stat-card"><div class="val" id="profile-records-count">0</div><div class="lbl">إنجاز معتمد</div></div>
                     </div>
                 </div>
-                <div class="section-header"><h3>البيانات البدنية والخبرة 📏</h3></div>
+                <div class="section-header"><h3>البيانات البدنية</h3></div>
                 <div class="fitness-body-grid">
                     <div class="body-stat-item"><span class="label">وزن الجسم</span><span class="val" id="body-weight-val">غير محدد</span></div>
                     <div class="body-stat-item"><span class="label">الطول</span><span class="val" id="body-height-val">غير محدد</span></div>
                     <div class="body-stat-item"><span class="label">خبرة التمرين</span><span class="val" id="body-exp-val">غير محدد</span></div>
                 </div>
-                <div class="section-header" style="margin-top:20px;"><h3>سجل الأرقام القياسية المعتمدة (PRs) 🏆</h3></div>
-                <div id="profile-pr-list"></div>
+                <div id="athlete-sections"></div>
             </div>
         </main>
 
@@ -244,7 +268,7 @@
                             <option value="advanced">متقدم</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn-primary-block">حفظ التغييرات 💾</button>
+                    <button type="submit" class="btn-primary-block">حفظ التغييرات</button>
                 </form>
             </div>
         </div>
@@ -292,7 +316,7 @@
         <div id="notif-modal" class="modal-overlay hidden">
             <div class="modal-card modal-scroll">
                 <div class="modal-header">
-                    <h4>الإشعارات 🔔</h4>
+                    <h4>الإشعارات</h4>
                     <button class="modal-close" onclick="closeNotifications()">✕</button>
                 </div>
                 <div id="notif-list"></div>
@@ -300,11 +324,11 @@
         </div>
 
         <nav class="app-navbar">
-            <button id="nav-rank" class="nav-link active" onclick="switchTab('nav-rank', 'tab-leaderboard')"><span class="nav-icon">🏆</span><span class="nav-label">الترتيب</span></button>
-            <button id="nav-feed" class="nav-link" onclick="switchTab('nav-feed', 'tab-feed')"><span class="nav-icon">🔥</span><span class="nav-label">النشاطات</span></button>
-            <button class="nav-fab-btn" aria-label="تسجيل PR جديد" onclick="switchTab('nav-rank', 'tab-record')"><span class="fab-plus">+</span></button>
-            <button id="nav-challenges" class="nav-link" onclick="switchTab('nav-challenges', 'tab-challenges')"><span class="nav-icon">⚔️</span><span class="nav-label">تحديات</span></button>
-            <button id="nav-profile" class="nav-link" onclick="switchTab('nav-profile', 'tab-profile')"><span class="nav-icon blue-user-icon">👤</span><span class="nav-label">بروفايلي</span></button>
+            <button id="nav-rank" class="nav-link active" onclick="switchTab('nav-rank', 'tab-leaderboard')"><span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><span class="nav-label">الترتيب</span></button>
+            <button id="nav-feed" class="nav-link" onclick="switchTab('nav-feed', 'tab-feed')"><span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 3.6 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-1.8.8-3 1.8-3.8.2 1.6 1 2.4 2 2.6C11.3 8.5 10.8 5.8 12 3z"/></svg></span><span class="nav-label">النشاطات</span></button>
+            <button class="nav-fab-btn" aria-label="تسجيل PR جديد" onclick="switchTab('nav-rank', 'tab-record')"><span class="fab-plus"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
+            <button id="nav-challenges" class="nav-link" onclick="switchTab('nav-challenges', 'tab-challenges')"><span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 2.6v6c0 4.6-3.2 7.7-7.5 9.4-4.3-1.7-7.5-4.8-7.5-9.4v-6L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span><span class="nav-label">تحديات</span></button>
+            <button id="nav-profile" class="nav-link" onclick="switchTab('nav-profile', 'tab-profile')"><span class="nav-icon blue-user-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span><span class="nav-label">بروفايلي</span></button>
         </nav>
     </div>
 
