@@ -383,6 +383,15 @@ function switchTab(navId, tabId) {
 
     const targetNav = document.getElementById(navId);
     if (targetNav) targetNav.classList.add('active');
+    syncHeaderIcons(navId === 'nav-profile');
+}
+
+// في تاب بروفايلي: أيقونة الخروج بدل أيقونة الشكاوي
+function syncHeaderIcons(onProfile) {
+    const fb = document.getElementById('fb-btn');
+    const lo = document.getElementById('logout-btn');
+    if (fb) fb.classList.toggle('hidden', !!onProfile);
+    if (lo) lo.classList.toggle('hidden', !onProfile);
 }
 
 // ==========================================
@@ -2397,6 +2406,7 @@ function closeAdminTab() {
 }
 
 async function loadAdminQueue() {
+    loadAdminFeedback();
     const box = document.getElementById('admin-queue');
     if (!box) return;
     box.innerHTML = '<p class="admin-note">بجيب الأرقام...</p>';
@@ -2461,5 +2471,105 @@ async function reviewRecord(recordId, status) {
     } catch (err) {
         console.error('Review Error:', err);
         showToast('مش قادر أحفظ القرار: ' + err.message, 'error');
+    }
+}
+
+
+// ==========================================
+// 16. شكاوي واقتراحات
+// ==========================================
+const FB_KINDS = { complaint: 'شكوى', suggestion: 'اقتراح', bug: 'مشكلة في التطبيق' };
+let fbKind = 'suggestion';
+
+function openFeedback() {
+    if (!currentUser) return;
+    document.getElementById('fb-text').value = '';
+    setFeedbackKind('suggestion');
+    updateFeedbackCount();
+    document.getElementById('fb-modal').classList.remove('hidden');
+    setTimeout(() => { const t = document.getElementById('fb-text'); if (t) t.focus(); }, 50);
+}
+
+function closeFeedback() {
+    document.getElementById('fb-modal').classList.add('hidden');
+}
+
+function setFeedbackKind(kind) {
+    fbKind = kind;
+    document.querySelectorAll('#fb-kinds button').forEach(b => b.classList.toggle('on', b.dataset.kind === kind));
+}
+
+function updateFeedbackCount() {
+    const t = document.getElementById('fb-text');
+    document.getElementById('fb-count').innerText = t.value.length + ' / 1000';
+}
+
+async function submitFeedback() {
+    if (!currentUser) return;
+    const msg = document.getElementById('fb-text').value.trim();
+    if (!msg) { showToast('اكتب رسالتك الأول', 'error'); return; }
+    if (msg.length > 1000) { showToast('الرسالة أطول من 1000 حرف', 'error'); return; }
+    const btn = document.getElementById('fb-send');
+    btn.disabled = true;
+    try {
+        const { error } = await supabaseClient.from('feedback').insert({ kind: fbKind, message: msg });
+        if (error) throw error;
+        closeFeedback();
+        showToast('وصلت رسالتك، شكرًا ليك ✓', 'success');
+    } catch (err) {
+        console.error('Feedback Error:', err);
+        const m = String((err && err.message) || '');
+        if (m.indexOf('rate_limit') !== -1) showToast('استنى دقيقة قبل ما تبعت رسالة تانية', 'error');
+        else showToast('مش قادر أبعت الرسالة، جرب تاني', 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function loadAdminFeedback() {
+    const box = document.getElementById('admin-feedback');
+    if (!box || !userProfile || userProfile.role !== 'admin') return;
+    box.innerHTML = '<p class="admin-note">بجيب الرسائل...</p>';
+    try {
+        const { data, error } = await supabaseClient
+            .from('feedback')
+            .select('id,user_id,kind,message,status,created_at')
+            .order('created_at', { ascending: false })
+            .limit(50);
+        if (error) throw error;
+        if (!data || data.length === 0) {
+            box.innerHTML = '<p class="admin-note">مفيش شكاوي أو اقتراحات لسه</p>';
+            return;
+        }
+        const ids = [...new Set(data.map(r => r.user_id))];
+        const names = {};
+        try {
+            const { data: ps } = await supabaseClient.from('profiles').select('id,full_name,gym_name').in('id', ids);
+            (ps || []).forEach(p => { names[p.id] = p; });
+        } catch (e) { /* الاسم اختياري */ }
+        box.innerHTML = data.map(r => {
+            const p = names[r.user_id] || {};
+            const done = r.status === 'done';
+            return `
+                <div class="post-card admin-card fb-item${done ? ' done' : ''}">
+                    <div class="fb-meta"><span><span class="fb-kind">${escapeHtml(FB_KINDS[r.kind] || r.kind)}</span> • ${escapeHtml(p.full_name || 'عضو')}${p.gym_name ? ' • ' + escapeHtml(p.gym_name) : ''}</span><span>${escapeHtml(timeAgo(r.created_at))}</span></div>
+                    <p class="fb-msg">${escapeHtml(r.message)}</p>
+                    ${done ? '' : `<button class="btn-primary-block" onclick="markFeedbackDone('${escapeHtml(r.id)}')">تمت المراجعة</button>`}
+                </div>`;
+        }).join('');
+    } catch (err) {
+        console.error('Admin Feedback Error:', err);
+        box.innerHTML = `<p class="admin-note">مش قادر أجيب الرسائل: ${escapeHtml(err.message)}</p>`;
+    }
+}
+
+async function markFeedbackDone(id) {
+    if (!userProfile || userProfile.role !== 'admin') return;
+    try {
+        const { error } = await supabaseClient.from('feedback').update({ status: 'done' }).eq('id', id);
+        if (error) throw error;
+        loadAdminFeedback();
+    } catch (err) {
+        showToast('مش قادر أحفظ: ' + err.message, 'error');
     }
 }
