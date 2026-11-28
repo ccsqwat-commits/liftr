@@ -1990,3 +1990,6 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 .set-seg{display:flex;gap:6px}
 .set-seg button{flex:1;text-align:center;padding:10px 4px;border-radius:12px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-sub);font-size:13px;font-weight:700;font-family:inherit}
 .set-seg button.on{background:var(--accent-red);border-color:var(--accent-red);color:#fff}
+
+/* v22: قايمة المتابعين فوق صفحة بروفايل اللاعب */
+#follow-list-modal{z-index:250}
