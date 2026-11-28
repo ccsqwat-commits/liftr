@@ -848,6 +848,36 @@ async function loadProfileStats() {
     }
 }
 
+const EXP_LEVEL = { beginner: 1, intermediate: 2, advanced: 3 };
+function physTilesHtml(p) {
+    const ic = path => `<svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+    const num = (v, unit) => v ? `<div class="pv">${escapeHtml(v)}<small>${unit}</small></div>` : '<div class="pv none">—</div>';
+    const lvl = EXP_LEVEL[p && p.training_experience] || 0;
+    const expLabel = EXPERIENCE_LABELS[p && p.training_experience];
+    return `
+        <div class="phys">${ic('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0M12 10l2-2"/>')}${num(p && p.body_weight, 'kg')}<div class="pl">وزن الجسم</div></div>
+        <div class="phys">${ic('<path d="M4 17L17 4l3 3L7 20z"/><path d="M8 13l2 2M11 10l2 2M14 7l2 2"/>')}${num(p && p.height, 'cm')}<div class="pl">الطول</div></div>
+        <div class="phys">${ic('<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>')}${expLabel ? `<div class="pv txt">${expLabel}</div>` : '<div class="pv none">—</div>'}<div class="exp-seg"><i class="${lvl >= 1 ? 'on' : ''}"></i><i class="${lvl >= 2 ? 'on' : ''}"></i><i class="${lvl >= 3 ? 'on' : ''}"></i></div><div class="pl">خبرة التمرين</div></div>`;
+}
+
+// تكبير صورة البروفايل (دايرة) بالضغط عليها
+function openAvatarLightbox(src) {
+    const box = document.getElementById('avatar-lightbox');
+    const img = document.getElementById('avatar-lightbox-img');
+    if (!box || !img || !src) return;
+    img.src = src;
+    box.classList.remove('hidden');
+}
+function closeAvatarLightbox() {
+    const box = document.getElementById('avatar-lightbox');
+    if (box) box.classList.add('hidden');
+}
+document.addEventListener('click', e => {
+    const img = e.target && e.target.closest ? e.target.closest('#tab-profile .profile-avatar-lg img, #user-profile-body .profile-avatar-lg img') : null;
+    if (img && img.getAttribute('src')) openAvatarLightbox(img.getAttribute('src'));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAvatarLightbox(); });
+
 function updateProfileUI() {
     if (!currentUser) return;
 
@@ -858,15 +888,13 @@ function updateProfileUI() {
     document.getElementById('profile-avatar-char').innerHTML = avatarInner(userProfile.avatar_url, name);
 
     document.getElementById('app-header-gym').innerText = userProfile.gym_name || 'جيمك';
-    document.getElementById('user-gym-name').innerHTML = `${icon('pin', 14)} ${escapeHtml(userProfile.gym_name || 'لم يتم تحديد الجيم')}`;
+    const gymEl = document.getElementById('user-gym-name');
+    gymEl.innerHTML = `${icon('pin', 17)}<span>${escapeHtml(userProfile.gym_name || 'لم يتم تحديد الجيم')}</span>`;
+    gymEl.classList.toggle('empty', !userProfile.gym_name);
     document.getElementById('user-bio-text').innerText = userProfile.bio || 'لا يوجد بايو';
 
-    document.getElementById('body-weight-val').innerText =
-        userProfile.body_weight ? `${userProfile.body_weight} kg` : 'غير محدد';
-    document.getElementById('body-height-val').innerText =
-        userProfile.height ? `${userProfile.height} cm` : 'غير محدد';
-    document.getElementById('body-exp-val').innerText =
-        EXPERIENCE_LABELS[userProfile.training_experience] || 'غير محدد';
+    const physGrid = document.getElementById('phys-grid');
+    if (physGrid) physGrid.innerHTML = physTilesHtml(userProfile);
     updateAdminUI();
 }
 
@@ -2010,11 +2038,15 @@ async function openUserProfile(userId) {
 
         const records = recordsRes.data || [];
         body.innerHTML = `
-            <div class="uv-head">
-                <div class="profile-avatar-lg">${avatarInner(p.avatar_url, p.full_name)}</div>
-                <h3 class="profile-name">${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h3>
-                <p class="profile-gym-tag">${icon('pin', 14)} ${escapeHtml(p.gym_name || 'بدون جيم')}</p>
-                ${presenceHtml(p) ? `<p class="profile-gym-tag" style="margin-top:4px;">${presenceHtml(p)}</p>` : ''}
+            <div class="uv-head ph-side">
+                <div class="ph-row">
+                    <div class="profile-avatar-wrapper"><div class="profile-avatar-lg">${avatarInner(p.avatar_url, p.full_name)}</div></div>
+                    <div class="ph-text">
+                        <h3 class="profile-name">${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h3>
+                        <div class="profile-gym-banner${p.gym_name ? '' : ' empty'}">${icon('pin', 17)}<span>${escapeHtml(p.gym_name || 'بدون جيم')}</span></div>
+                        ${presenceHtml(p) ? `<p class="ph-presence">${presenceHtml(p)}</p>` : ''}
+                    </div>
+                </div>
                 ${p.bio ? `<p class="profile-bio">${escapeHtml(p.bio)}</p>` : ''}
             </div>
             <div class="stats-grid social-stats">
@@ -2022,11 +2054,7 @@ async function openUserProfile(userId) {
                 <div class="stat-card clickable" onclick="openFollowList('${escapeHtml(p.id)}', 'following')"><div class="val">${followingRes.count || 0}</div><div class="lbl">يتابع</div></div>
                 <div class="stat-card"><div class="val">${records.length}</div><div class="lbl">إنجاز معتمد</div></div>
             </div>
-            <div class="stats-grid social-stats">
-                <div class="stat-card"><div class="val">${p.body_weight ? escapeHtml(p.body_weight) + ' kg' : '—'}</div><div class="lbl">الوزن</div></div>
-                <div class="stat-card"><div class="val">${p.height ? escapeHtml(p.height) + ' cm' : '—'}</div><div class="lbl">الطول</div></div>
-                <div class="stat-card"><div class="val" style="font-size:14px;">${escapeHtml(EXPERIENCE_LABELS[p.training_experience] || '—')}</div><div class="lbl">الخبرة</div></div>
-            </div>
+            <div class="phys-grid">${physTilesHtml(p)}</div>
             <div id="follow-btn-area"></div>
             ${(userProfile && userProfile.role === 'admin') ? `<button id="verify-btn" class="btn-edit-profile" style="width:100%;margin-top:10px;" onclick="toggleVerified('${escapeHtml(p.id)}', ${p.is_verified ? 'false' : 'true'})">${p.is_verified ? '✕ شيل التوثيق من الحساب' : '✓ وثّق الحساب'}</button>` : ''}
             <div id="user-athlete-sections"></div>`;
