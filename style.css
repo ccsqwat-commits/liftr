@@ -1993,3 +1993,6 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 
 /* v22: قايمة المتابعين فوق صفحة بروفايل اللاعب */
 #follow-list-modal{z-index:250}
+
+/* ---------- عدّاد الإشعارات (رقم بدل النقطة) ---------- */
+.notification-dot.has-count { top: 4px; right: 2px; width: auto; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; border: 2px solid var(--bg-main); box-shadow: none; display: flex; align-items: center; justify-content: center; font: 800 10px/13px Inter, Tajawal, sans-serif; color: #fff; direction: ltr; box-sizing: border-box; }
