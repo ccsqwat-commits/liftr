@@ -293,6 +293,7 @@ function switchTab(navId, tabId) {
 
     document.querySelectorAll('.nav-link').forEach(item => item.classList.remove('active'));
 
+    if (tabId === 'tab-record' && prStep === 5) resetPrWizard();
     const targetTab = document.getElementById(tabId);
     if (targetTab) targetTab.classList.remove('hidden');
 
@@ -323,8 +324,11 @@ async function loadExerciseCatalogue() {
             select.innerHTML = exercisesCache
                 .map(ex => `<option value="${escapeHtml(ex.id)}">${escapeHtml(ex.name)}</option>`)
                 .join('');
+            select.insertAdjacentHTML('afterbegin', '<option value="">اختار التمرين</option>');
+            select.value = '';
         }
     }
+    buildPrExerciseGrid();
 
     if (!currentSelectedExerciseId && exercisesCache.length > 0) {
         currentSelectedExerciseId = exercisesCache[0].id;
@@ -384,121 +388,257 @@ function selectExercisePill(pillEl, exerciseId) {
 // ==========================================
 // 7. الليدربورد (من الداتابيز)
 // ==========================================
+// ==========================================
+// تصميم LIFTR الجديد: أيقونات، فئات الوزن، الـ Big 3
+// ==========================================
+const ICON_PATHS = {
+    trophy: '<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    heart: '<path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21.6l8.8-8.6a5.2 5.2 0 0 0 0-7.4z"/>',
+    share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/>',
+    play: '<path d="M8 5l11 7-11 7V5z"/>',
+    pin: '<path d="M12 21s7-5.5 7-11a7 7 0 0 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
+    medal: '<circle cx="12" cy="15" r="5"/><path d="M8.5 3h7l-2 6.5M8.5 3l2 6.5"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .7 3.5 2.6 3.5 5.7"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/>',
+    arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>'
+};
+
+function icon(name, size = 18, fill = 'none') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
+}
+
+// فئات الوزن (محسوبة من وزن الجسم اللي في البروفايل)
+const WEIGHT_CLASSES = [
+    [60, 'تحت 60 كجم'], [70, '60 - 70 كجم'], [80, '70 - 80 كجم'],
+    [90, '80 - 90 كجم'], [100, '90 - 100 كجم'], [Infinity, 'فوق 100 كجم']
+];
+function weightClassOf(w) {
+    const n = Number(w);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    const i = WEIGHT_CLASSES.findIndex(c => n < c[0]);
+    return { index: i, label: WEIGHT_CLASSES[i][1] };
+}
+
+const BIG3 = [
+    { key: 'bench', en: 'Bench Press', ar: 'بنش', re: /bench press|بنش فلات/i },
+    { key: 'squat', en: 'Squat', ar: 'اسكوات', re: /squat|اسكوات/i },
+    { key: 'deadlift', en: 'Deadlift', ar: 'ديدليفت', re: /deadlift|ديدليفت/i }
+];
+function big3List() {
+    return BIG3.map(l => {
+        const ex = exercisesCache.find(e => l.re.test(e.name));
+        return Object.assign({}, l, { id: ex ? ex.id : null });
+    });
+}
+function normText(s) { return String(s || '').trim().toLowerCase(); }
+function fmtKg(n) {
+    const v = Number(n);
+    return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+function skeletonRows(n) {
+    return Array.from({ length: n }).map(() => '<div class="skeleton sk-row"></div>').join('');
+}
+
+// ==========================================
+// الترتيب: الفلاتر + بطاقة ترتيبك + المنصة + القايمة
+// ==========================================
+let lbScope = 'all';
+let lbData = [];
+
+function setLbScope(btn, scope) {
+    document.querySelectorAll('#lb-scope .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    lbScope = scope;
+    renderLeaderboard();
+}
+
 async function loadLeaderboard(exerciseId) {
     const listContainer = document.getElementById('leaderboard-list-container');
     const podiumContainer = document.getElementById('podium-section');
+    const hero = document.getElementById('lb-hero');
     if (!listContainer || !podiumContainer) return;
 
-    const emptyStateHtml = `
-        <div style="text-align:center; padding:40px 20px; background: var(--bg-card); border: 1px dashed var(--border); border-radius: 14px;">
-            <h2 style="font-size: 30px; margin-bottom: 10px;">🏋️‍♂️</h2>
-            <h3 style="font-size: 14px; color: var(--text-main); margin-bottom: 4px;">لا توجد أرقام قياسية هنا بعد</h3>
-            <p style="font-size: 12px; color: var(--text-sub);">كن أنت الأول في هذا التمرين! 💪</p>
-        </div>`;
+    podiumContainer.innerHTML = '';
+    if (hero) hero.innerHTML = '<div class="skeleton sk-hero"></div>';
+    listContainer.innerHTML = skeletonRows(4);
 
     try {
-        // بنجيب الأرقام الموثقة للتمرين، وكل رقم معاه صاحب البروفايل
         const { data, error } = await supabaseClient
             .from('records')
-            .select('id,user_id,weight_kg,reps,created_at,profiles!records_user_id_fkey(full_name, is_verified,gym_name,avatar_url)')
+            .select('id,user_id,weight_kg,reps,created_at,profiles!records_user_id_fkey(full_name, is_verified,gym_name,avatar_url,body_weight)')
             .eq('exercise_id', exerciseId)
             .eq('verification_status', 'approved')
             .order('weight_kg', { ascending: false })
             .order('reps', { ascending: false })
-            .limit(100);
+            .limit(200);
 
         if (error) throw error;
 
         // أحسن رقم لكل عضو (مش كل سجلاته)
-        const bestPerMember = [];
+        const best = [];
         const seen = new Set();
         (data || []).forEach(row => {
             if (seen.has(row.user_id)) return;
             seen.add(row.user_id);
-            bestPerMember.push(row);
+            best.push(row);
         });
-
-        if (bestPerMember.length === 0) {
-            podiumContainer.innerHTML = '';
-            listContainer.innerHTML = emptyStateHtml;
-            document.getElementById('target-banner-title').innerText = 'ترتيبك — لا يوجد منافسين حالياً';
-            document.getElementById('target-gap-text').innerText = 'سجل رقمك الأول!';
-            document.getElementById('target-current-weight').innerText = 'لا يوجد أوزان مسجلة';
-            return;
-        }
-
-        const top3 = bestPerMember.slice(0, 3);
-        const rest = bestPerMember.slice(3);
-
-        // ===== المنصة (أول 3) =====
-        podiumContainer.innerHTML = top3
-            .map((row, index) => {
-                const profile = row.profiles || {};
-                const rank = index + 1;
-                return `
-                    <div class="podium-card rank-${rank}" onclick="openUserProfile('${escapeHtml(row.user_id)}')">
-                        <div class="podium-avatar">${avatarInner(profile.avatar_url, profile.full_name)}</div>
-                        <div class="podium-name">${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}</div>
-                        <div class="podium-score">${escapeHtml(row.weight_kg)}</div>
-                        <div class="podium-unit">كجم × ${escapeHtml(row.reps)}</div>
-                    </div>`;
-            })
-            .join('');
-
-        // ===== باقي القائمة =====
-        listContainer.innerHTML = rest.length === 0
-            ? ''
-            : rest
-                  .map((row, index) => {
-                      const profile = row.profiles || {};
-                      const rank = index + 4;
-                      const isMe = currentUser && row.user_id === currentUser.id;
-                      return `
-                        <div class="list-card clickable ${isMe ? 'user-me' : ''}" onclick="openUserProfile('${escapeHtml(row.user_id)}')">
-                            <div class="list-left">
-                                <div class="rank-badge">${rank}</div>
-                                <div class="mini-avatar">${avatarInner(profile.avatar_url, profile.full_name)}</div>
-                                <div class="user-meta">
-                                    <h4>${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}</h4>
-                                    <p>${escapeHtml(profile.gym_name || 'بدون جيم')} • ${escapeHtml(row.reps)} تكرار</p>
-                                </div>
-                            </div>
-                            <div class="weight-display">${escapeHtml(row.weight_kg)} <span class="unit">KG</span></div>
-                        </div>`;
-                  })
-                  .join('');
-
-        // ===== بانر "المنافس المباشر" =====
-        const myIndex = bestPerMember.findIndex(row => currentUser && row.user_id === currentUser.id);
-        const bannerTitle = document.getElementById('target-banner-title');
-        const bannerGap = document.getElementById('target-gap-text');
-        const bannerWeight = document.getElementById('target-current-weight');
-
-        if (myIndex === -1) {
-            bannerTitle.innerText = `ترتيبك — مش مسجل في ${bestPerMember.length} متسابق`;
-            bannerGap.innerText = 'سجل رقمك الأول!';
-            bannerWeight.innerText = 'لا يوجد أوزان مسجلة';
-        } else if (myIndex === 0) {
-            bannerTitle.innerText = `ترتيبك — #1 من ${bestPerMember.length} 🔥`;
-            bannerGap.innerText = 'إنت الأول، حافظ على مكانك!';
-            bannerWeight.innerText = `أفضل رقم ليك: ${bestPerMember[0].weight_kg} كجم`;
-        } else {
-            const me = bestPerMember[myIndex];
-            const above = bestPerMember[myIndex - 1];
-            const gap = (Number(above.weight_kg) - Number(me.weight_kg)).toFixed(1);
-            bannerTitle.innerText = `ترتيبك — #${myIndex + 1} من ${bestPerMember.length}`;
-            bannerGap.innerText = `فاضلك ${gap} كجم تسبق اللي فوقك`;
-            bannerWeight.innerText = `أفضل رقم ليك: ${me.weight_kg} كجم`;
-        }
+        lbData = best;
+        renderLeaderboard();
     } catch (err) {
         console.error('Leaderboard Error:', err);
         podiumContainer.innerHTML = '';
-        listContainer.innerHTML = `
-            <div style="text-align:center; padding:20px; color:var(--text-sub); font-size:13px;">
-                مش قادر أجيب الترتيب: ${escapeHtml(err.message)}
-            </div>`;
+        if (hero) hero.innerHTML = '';
+        listContainer.innerHTML = `<div class="empty-state"><h3>مش قادر أجيب الترتيب</h3><p>${escapeHtml(err.message)}</p></div>`;
     }
 }
+
+function renderLeaderboard() {
+    const listContainer = document.getElementById('leaderboard-list-container');
+    const podiumContainer = document.getElementById('podium-section');
+    const hero = document.getElementById('lb-hero');
+    if (!listContainer || !podiumContainer || !hero) return;
+
+    const meId = currentUser ? currentUser.id : null;
+    const myGym = normText(userProfile && userProfile.gym_name);
+    const myClass = weightClassOf(userProfile && userProfile.body_weight);
+
+    let rows = lbData;
+    let scopeNote = '';
+    let blocked = '';
+
+    if (lbScope === 'gym') {
+        if (!myGym) blocked = 'ضيف اسم جيمك من "تعديل البروفايل" عشان نعرض ترتيب جيمك.';
+        else {
+            rows = lbData.filter(r => normText(r.profiles && r.profiles.gym_name) === myGym);
+            scopeNote = ' في جيمك';
+        }
+    } else if (lbScope === 'weight') {
+        if (!myClass) blocked = 'ضيف وزن جسمك من "تعديل البروفايل" عشان نعرض ترتيب فئتك.';
+        else {
+            rows = lbData.filter(r => {
+                const c = weightClassOf(r.profiles && r.profiles.body_weight);
+                return c && c.index === myClass.index;
+            });
+            scopeNote = ' في فئتك (' + myClass.label + ')';
+        }
+    }
+
+    if (blocked) {
+        hero.innerHTML = '';
+        podiumContainer.innerHTML = '';
+        listContainer.innerHTML = `<div class="empty-state">${icon('target', 32)}<h3>محتاج بيانات ناقصة</h3><p>${blocked}</p></div>`;
+        return;
+    }
+
+    if (rows.length === 0) {
+        hero.innerHTML = `
+            <div class="hero-card hero-empty">
+                <div class="hero-eyebrow">ترتيبك</div>
+                <div class="hero-empty-title">مفيش أرقام معتمدة هنا لسه</div>
+                <button class="btn-primary-block" onclick="switchTab('nav-rank', 'tab-record')">سجّل رقمك الأول</button>
+            </div>`;
+        podiumContainer.innerHTML = '';
+        listContainer.innerHTML = '';
+        return;
+    }
+
+    // ===== بطاقة ترتيبك =====
+    const myIndex = rows.findIndex(r => r.user_id === meId);
+    const nameOf = r => escapeHtml((r.profiles && r.profiles.full_name) || 'عضو');
+    if (myIndex === -1) {
+        hero.innerHTML = `
+            <div class="hero-card">
+                <div class="hero-eyebrow">ترتيبك</div>
+                <div class="hero-empty-title">لسه مش في الترتيب${scopeNote}</div>
+                <p class="hero-hint">أقوى لاعب دلوقتي: ${nameOf(rows[0])} بـ ${fmtKg(rows[0].weight_kg)} كجم</p>
+                <button class="btn-primary-block" onclick="switchTab('nav-rank', 'tab-record')">سجّل رقمك</button>
+            </div>`;
+    } else if (myIndex === 0) {
+        const second = rows[1];
+        const lead = second ? Number(rows[0].weight_kg) - Number(second.weight_kg) : 0;
+        hero.innerHTML = `
+            <div class="hero-card">
+                <div class="hero-top">
+                    <div>
+                        <div class="hero-eyebrow">ترتيبك${scopeNote}</div>
+                        <div class="hero-rank"><span class="hero-hash">#</span>1</div>
+                    </div>
+                    <div class="hero-of">من ${rows.length} لاعب</div>
+                </div>
+                ${second ? `
+                <div class="hero-tiles">
+                    <div class="hero-tile"><span class="t-lbl">أقرب منافس</span><b>${nameOf(second)}</b><span class="t-sub">${fmtKg(second.weight_kg)} كجم</span></div>
+                    <div class="hero-tile"><span class="t-lbl">تقدمك عليه</span><b class="pos">+${fmtKg(lead)} كجم</b><span class="t-sub">رقمك ${fmtKg(rows[0].weight_kg)}</span></div>
+                </div>` : '<p class="hero-hint">إنت الوحيد هنا لحد دلوقتي. حافظ على مكانك.</p>'}
+            </div>`;
+    } else {
+        const me = rows[myIndex];
+        const above = rows[myIndex - 1];
+        const gap = Number(above.weight_kg) - Number(me.weight_kg);
+        const pct = Math.max(6, Math.min(100, Math.round((Number(me.weight_kg) / Number(above.weight_kg)) * 100)));
+        hero.innerHTML = `
+            <div class="hero-card">
+                <div class="hero-top">
+                    <div>
+                        <div class="hero-eyebrow">ترتيبك${scopeNote}</div>
+                        <div class="hero-rank"><span class="hero-hash">#</span>${myIndex + 1}</div>
+                    </div>
+                    <div class="hero-of">من ${rows.length} لاعب</div>
+                </div>
+                <div class="hero-tiles">
+                    <div class="hero-tile"><span class="t-lbl">اللي قدامك</span><b>${nameOf(above)}</b><span class="t-sub">${fmtKg(above.weight_kg)} كجم</span></div>
+                    <div class="hero-tile"><span class="t-lbl">المطلوب لتسبقه</span><b class="accent">${gap > 0 ? '+' + fmtKg(gap) + ' كجم' : 'زوّد تكرار'}</b><span class="t-sub">رقمك ${fmtKg(me.weight_kg)}</span></div>
+                </div>
+                <div class="hero-progress" aria-hidden="true"><div style="width:${pct}%"></div></div>
+            </div>`;
+    }
+
+    // ===== المنصة: 2 - 1 - 3 =====
+    const top3 = rows.slice(0, 3);
+    const order = [1, 0, 2].filter(i => top3[i]);
+    podiumContainer.innerHTML = order.map(i => {
+        const row = top3[i];
+        const profile = row.profiles || {};
+        const rank = i + 1;
+        return `
+            <div class="podium-card rank-${rank}" onclick="openUserProfile('${escapeHtml(row.user_id)}')">
+                ${rank === 1 ? `<span class="podium-crown">${icon('crown', 18, 'currentColor')}</span>` : ''}
+                <div class="podium-avatar">${avatarInner(profile.avatar_url, profile.full_name)}</div>
+                <div class="podium-name">${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}</div>
+                <div class="podium-score">${fmtKg(row.weight_kg)}<span class="podium-kg">kg</span></div>
+                <div class="podium-unit">${escapeHtml(row.reps)} تكرار</div>
+                <div class="podium-place">${rank}</div>
+            </div>`;
+    }).join('');
+
+    // ===== باقي القايمة =====
+    const rest = rows.slice(3);
+    listContainer.innerHTML = rest.map((row, index) => {
+        const profile = row.profiles || {};
+        const rank = index + 4;
+        const isMe = row.user_id === meId;
+        return `
+            <div class="lb-row clickable ${isMe ? 'user-me' : ''}" onclick="openUserProfile('${escapeHtml(row.user_id)}')">
+                <div class="lb-rank">${rank}</div>
+                <div class="mini-avatar">${avatarInner(profile.avatar_url, profile.full_name)}</div>
+                <div class="user-meta">
+                    <h4>${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}${isMe ? '<span class="me-chip">إنت</span>' : ''}</h4>
+                    <p>${escapeHtml(profile.gym_name || 'بدون جيم')} • ${escapeHtml(row.reps)} تكرار</p>
+                </div>
+                <div class="weight-display">${fmtKg(row.weight_kg)}<span class="unit">kg</span></div>
+            </div>`;
+    }).join('');
+}
+
 
 // ==========================================
 // 8. البروفايل الشخصي (من وإلى الداتابيز)
@@ -535,7 +675,7 @@ async function loadProfile() {
 
     updateProfileUI();
     await loadProfileStats();
-    await renderProfilePRs();
+    await loadAthleteSections('athlete-sections', currentUser.id, userProfile, true);
 }
 
 async function loadProfileStats() {
@@ -581,7 +721,7 @@ function updateProfileUI() {
     document.getElementById('profile-avatar-char').innerHTML = avatarInner(userProfile.avatar_url, name);
 
     document.getElementById('app-header-gym').innerText = userProfile.gym_name || 'جيمك';
-    document.getElementById('user-gym-name').innerText = `📍 ${userProfile.gym_name || 'لم يتم تحديد الجيم'}`;
+    document.getElementById('user-gym-name').innerHTML = `${icon('pin', 14)} ${escapeHtml(userProfile.gym_name || 'لم يتم تحديد الجيم')}`;
     document.getElementById('user-bio-text').innerText = userProfile.bio || 'لا يوجد بايو';
 
     document.getElementById('body-weight-val').innerText =
@@ -674,7 +814,7 @@ async function saveProfileChanges(e) {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerText = 'حفظ التغييرات 💾';
+            btn.innerText = 'حفظ التغييرات';
         }
     }
 }
@@ -732,6 +872,89 @@ async function renderProfilePRs() {
 // ==========================================
 // 9. الفيد (آخر الأرقام المسجلة)
 // ==========================================
+// ==========================================
+// الفيد: كروت إنجازات + لايك + مشاركة
+// ==========================================
+let likesAvailable = true;
+let feedCache = {};
+
+async function fetchLikes(ids) {
+    const out = {};
+    if (!likesAvailable || ids.length === 0) return out;
+    try {
+        const { data, error } = await supabaseClient
+            .from('post_likes')
+            .select('record_id,user_id')
+            .in('record_id', ids);
+        if (error) throw error;
+        (data || []).forEach(l => {
+            if (!out[l.record_id]) out[l.record_id] = { count: 0, mine: false };
+            out[l.record_id].count++;
+            if (currentUser && l.user_id === currentUser.id) out[l.record_id].mine = true;
+        });
+    } catch (err) {
+        // جدول اللايكات لسه متعملش: بنخفي اللايك بدل ما نوقف الفيد
+        likesAvailable = false;
+    }
+    return out;
+}
+
+const STATUS_LABEL = {
+    approved: { text: 'معتمد', cls: 'ok' },
+    pending: { text: 'قيد المراجعة', cls: 'wait' },
+    rejected: { text: 'مرفوض', cls: 'no' }
+};
+
+function achievementCardHtml(row, likes, opts) {
+    const profile = row.profiles || {};
+    const exerciseName = row.exercises ? row.exercises.name : 'تمرين';
+    const status = STATUS_LABEL[row.verification_status] || STATUS_LABEL.pending;
+    const videoUrl = safeUrl(row.video_url);
+    const like = likes[row.id] || { count: 0, mine: false };
+    const compact = opts && opts.compact;
+
+    const header = compact ? '' : `
+        <div class="feed-head">
+            <div class="author-avatar clickable" onclick="openUserProfile('${escapeHtml(row.user_id)}')">${avatarInner(profile.avatar_url, profile.full_name)}</div>
+            <div class="feed-who">
+                <h4 class="author-name">${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}</h4>
+                <p class="post-time">${escapeHtml(profile.gym_name || 'بدون جيم')} · ${escapeHtml(timeAgo(row.created_at))}</p>
+            </div>
+            <span class="rec-status ${status.cls}">${status.text}</span>
+        </div>`;
+
+    const video = videoUrl ? `
+        <a class="feed-video" href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer">
+            <span class="feed-play">${icon('play', 22, 'currentColor')}</span>
+            <span class="feed-video-text">شاهد فيديو الإثبات</span>
+        </a>` : '';
+
+    const actions = `
+        <div class="feed-actions">
+            ${likesAvailable ? `<button class="act-btn ${like.mine ? 'liked' : ''}" onclick="toggleLike('${escapeHtml(row.id)}', this)" aria-label="إعجاب">${icon('heart', 20, like.mine ? 'currentColor' : 'none')}<span class="like-count">${like.count || ''}</span></button>` : ''}
+            <button class="act-btn" onclick="sharePost('${escapeHtml(row.id)}')" aria-label="مشاركة">${icon('share', 20)}<span>مشاركة</span></button>
+            ${compact ? `<span class="rec-status ${status.cls} act-end">${status.text}</span>` : `<button class="act-btn act-end" onclick="openUserProfile('${escapeHtml(row.user_id)}')">${icon('users', 20)}<span>الملف</span></button>`}
+        </div>`;
+
+    return `
+        <article class="post-card feed-card">
+            ${header}
+            <div class="ach-panel">
+                <div class="ach-left">
+                    <span class="ach-tag">${icon('trophy', 14)} رقم قياسي جديد</span>
+                    <div class="ach-ex">${escapeHtml(exerciseName)}</div>
+                    ${compact ? `<div class="post-time">${escapeHtml(timeAgo(row.created_at))}</div>` : ''}
+                </div>
+                <div class="ach-right">
+                    <div class="ach-weight">${fmtKg(row.weight_kg)}<span>kg</span></div>
+                    <div class="ach-reps">× ${escapeHtml(row.reps)} تكرار</div>
+                </div>
+            </div>
+            ${video}
+            ${actions}
+        </article>`;
+}
+
 async function loadFeed() {
     const container = document.getElementById('tab-feed');
     const emptyState = document.getElementById('feed-empty-state');
@@ -746,60 +969,18 @@ async function loadFeed() {
 
         if (error) throw error;
 
-        // بنمسح البوستات القديمة بس (مش الفيد كله)
         container.querySelectorAll('.post-card').forEach(el => el.remove());
 
         if (!data || data.length === 0) {
             if (emptyState) emptyState.style.display = 'block';
             return;
         }
-
         if (emptyState) emptyState.style.display = 'none';
 
-        const statusLabel = {
-            approved: { text: 'معتمد', cls: 'ok' },
-            pending: { text: 'قيد المراجعة', cls: 'wait' },
-            rejected: { text: 'مرفوض', cls: 'no' }
-        };
-
-        const html = data
-            .map(row => {
-                const profile = row.profiles || {};
-                const exerciseName = row.exercises ? row.exercises.name : 'تمرين';
-                const status = statusLabel[row.verification_status] || statusLabel.pending;
-                const videoUrl = safeUrl(row.video_url);
-
-                const videoBlock = videoUrl
-                    ? `<a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="video-box-mock" style="text-decoration:none;">
-                           <div class="play-btn-circle">
-                               <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><polygon points="8,5 19,12 8,19"></polygon></svg>
-                           </div>
-                           <div class="video-mock-text">شاهد فيديو الإثبات</div>
-                       </a>`
-                    : '';
-
-                return `
-                    <div class="post-card">
-                        <div class="post-header">
-                            <div class="post-author-info">
-                                <div class="author-avatar clickable" onclick="openUserProfile('${escapeHtml(row.user_id)}')">${avatarInner(profile.avatar_url, profile.full_name)}</div>
-                                <div>
-                                    <h4 class="author-name">
-                                        ${escapeHtml(profile.full_name || 'عضو')}${vBadge(profile)}
-                                    </h4>
-                                    <p class="post-time">${escapeHtml(timeAgo(row.created_at))} • ${escapeHtml(profile.gym_name || 'بدون جيم')}</p>
-                                </div>
-                            </div>
-                        </div>
-                        <p class="post-body">تم تسجيل رقم قياسي جديد في تمرين <strong>${escapeHtml(exerciseName)} (${escapeHtml(row.weight_kg)} KG × ${escapeHtml(row.reps)})</strong> 🚀💪</p>
-                        ${videoBlock}
-                        <div class="post-status-row"><span class="rec-status ${status.cls}">${status.text}</span></div>
-                    </div>`;
-            })
-            .join('');
-
-        // أول عنصر في التاب هو الهيدر، فالبوستات بتيجي بعده
-        container.insertAdjacentHTML('beforeend', html);
+        feedCache = {};
+        data.forEach(r => { feedCache[r.id] = r; });
+        const likes = await fetchLikes(data.map(r => r.id));
+        container.insertAdjacentHTML('beforeend', data.map(r => achievementCardHtml(r, likes)).join(''));
     } catch (err) {
         console.error('Feed Error:', err);
         if (emptyState) {
@@ -809,6 +990,424 @@ async function loadFeed() {
         }
     }
 }
+
+async function toggleLike(recordId, btn) {
+    if (!likesAvailable || !currentUser) return;
+    const wasLiked = btn.classList.contains('liked');
+    const cnt = btn.querySelector('.like-count');
+    const n = parseInt(cnt.textContent || '0', 10) || 0;
+    const setState = (liked, count) => {
+        btn.classList.toggle('liked', liked);
+        const svg = btn.querySelector('svg');
+        if (svg) svg.setAttribute('fill', liked ? 'currentColor' : 'none');
+        cnt.textContent = count > 0 ? count : '';
+    };
+    setState(!wasLiked, Math.max(0, n + (wasLiked ? -1 : 1)));
+    try {
+        const q = wasLiked
+            ? supabaseClient.from('post_likes').delete().eq('record_id', recordId).eq('user_id', currentUser.id)
+            : supabaseClient.from('post_likes').insert({ record_id: recordId, user_id: currentUser.id });
+        const { error } = await q;
+        if (error) throw error;
+    } catch (err) {
+        console.error('Like Error:', err);
+        setState(wasLiked, n);
+        showToast('مش قادر أسجل الإعجاب', 'error');
+    }
+}
+
+async function sharePost(recordId) {
+    const r = feedCache[recordId] || {};
+    const who = (r.profiles && r.profiles.full_name) || 'لاعب';
+    const ex = r.exercises ? r.exercises.name : 'تمرين';
+    const text = `${who} سجّل ${fmtKg(r.weight_kg)} كجم × ${r.reps} في ${ex} على LIFTR`;
+    const url = appReturnUrl();
+    try {
+        if (navigator.share) {
+            await navigator.share({ title: 'LIFTR', text, url });
+            return;
+        }
+        await navigator.clipboard.writeText(text + ' ' + url);
+        showToast('اتنسخ النص والرابط', 'info');
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showToast('مش قادر أشارك دلوقتي', 'error');
+    }
+}
+
+// ==========================================
+// بروفايل الرياضي: Big 3 + رسم التطور + شارات + تبويبات
+// (بتتعرض في بروفايلي وبروفايل أي لاعب)
+// ==========================================
+const athleteCache = {};
+let gymBoardCache = { at: 0, rows: [] };
+
+function bestOf(records, exerciseId) {
+    let best = null;
+    records.forEach(r => {
+        if (r.exercise_id !== exerciseId) return;
+        if (!best || Number(r.weight_kg) > Number(best.weight_kg)) best = r;
+    });
+    return best;
+}
+
+function bigTotal(records, lifts) {
+    let sum = 0;
+    lifts.forEach(l => {
+        if (!l.id) return;
+        const b = bestOf(records, l.id);
+        if (b) sum += Number(b.weight_kg);
+    });
+    return sum;
+}
+
+async function gymRankFor(userId, gymName, lifts) {
+    const gym = normText(gymName);
+    if (!gym) return null;
+    if (Date.now() - gymBoardCache.at > 60000) {
+        const { data, error } = await supabaseClient
+            .from('records')
+            .select('user_id,exercise_id,weight_kg,profiles!records_user_id_fkey(gym_name)')
+            .eq('verification_status', 'approved')
+            .limit(1000);
+        if (error) throw error;
+        gymBoardCache = { at: Date.now(), rows: data || [] };
+    }
+    const byUser = {};
+    gymBoardCache.rows.forEach(r => {
+        if (normText(r.profiles && r.profiles.gym_name) !== gym) return;
+        (byUser[r.user_id] = byUser[r.user_id] || []).push(r);
+    });
+    const totals = Object.keys(byUser)
+        .map(uid => ({ uid, total: bigTotal(byUser[uid], lifts) }))
+        .filter(t => t.total > 0)
+        .sort((a, b) => b.total - a.total);
+    const idx = totals.findIndex(t => t.uid === userId);
+    if (idx === -1) return null;
+    return { rank: idx + 1, of: totals.length };
+}
+
+
+// مستوى اللاعب في كل رفعة: نسبة الرقم لوزن الجسم (معايير شائعة)
+const LEVELS = [
+    { name: 'مبتدئ', k: { bench: 0.5, squat: 0.75, deadlift: 1.0 } },
+    { name: 'متوسط', k: { bench: 1.0, squat: 1.25, deadlift: 1.5 } },
+    { name: 'متقدم', k: { bench: 1.5, squat: 1.75, deadlift: 2.0 } },
+    { name: 'نخبة', k: { bench: 2.0, squat: 2.5, deadlift: 2.75 } }
+];
+function levelFor(key, weight, bodyWeight) {
+    const bw = Number(bodyWeight) > 0 ? Number(bodyWeight) : 80;
+    let lvl = 0;
+    LEVELS.forEach((L, i) => { if (weight >= L.k[key] * bw) lvl = i + 1; });
+    const nextL = LEVELS[lvl];
+    const prevT = lvl > 0 ? LEVELS[lvl - 1].k[key] * bw : 0;
+    const nextT = nextL ? nextL.k[key] * bw : null;
+    const pct = nextT ? Math.max(4, Math.min(100, Math.round(((weight - prevT) / (nextT - prevT)) * 100))) : 100;
+    return { lvl, name: lvl > 0 ? LEVELS[lvl - 1].name : 'جديد', next: nextT ? Math.ceil(nextT) : null, nextName: nextL ? nextL.name : null, pct };
+}
+function sparkHtml(points) {
+    if (points.length < 2) return '';
+    const W = 64, H = 22;
+    const vs = points.map(p => p.v);
+    const lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+    const sp = hi === lo ? 1 : hi - lo;
+    const d = points.map((p, i) => (i ? 'L' : 'M') + (i / (points.length - 1) * W).toFixed(1) + ' ' + (H - 3 - ((p.v - lo) / sp) * (H - 6)).toFixed(1)).join(' ');
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+
+function chartHtml(points) {
+    if (points.length < 2) {
+        return `<div class="empty-state compact">${icon('chart', 28)}<p>الرسم بيظهر لما يبقى فيه رقمين معتمدين على الأقل في التمرين ده.</p></div>`;
+    }
+    const W = 320, H = 150, pad = { l: 36, r: 14, t: 14, b: 26 };
+    const vs = points.map(p => p.v);
+    let lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+    if (hi === lo) { lo -= 5; hi += 5; }
+    const span = hi - lo;
+    lo -= span * 0.12; hi += span * 0.12;
+    const t0 = points[0].t, t1 = points[points.length - 1].t;
+    const tx = t => pad.l + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (W - pad.l - pad.r));
+    const ty = v => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
+    const line = points.map((p, i) => (i ? 'L' : 'M') + tx(p.t).toFixed(1) + ' ' + ty(p.v).toFixed(1)).join(' ');
+    const area = line + ` L${tx(t1).toFixed(1)} ${H - pad.b} L${tx(t0).toFixed(1)} ${H - pad.b} Z`;
+    const grid = [0, 0.5, 1].map(f => {
+        const v = lo + (hi - lo) * f;
+        const y = ty(v);
+        return `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="ch-grid"/><text x="${pad.l - 6}" y="${(y + 3.5).toFixed(1)}" class="ch-lbl" text-anchor="end">${Math.round(v)}</text>`;
+    }).join('');
+    const fmtD = t => new Date(t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    const last = points[points.length - 1];
+    const dots = points.map((p, i) => `<circle cx="${tx(p.t).toFixed(1)}" cy="${ty(p.v).toFixed(1)}" r="${i === points.length - 1 ? 4.5 : 3}" class="${i === points.length - 1 ? 'ch-dot last' : 'ch-dot'}"/>`).join('');
+    return `
+        <svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="تطور القوة">
+            ${grid}
+            <path d="${area}" class="ch-area"/>
+            <path d="${line}" class="ch-line"/>
+            ${dots}
+            <text x="${pad.l}" y="${H - 6}" class="ch-lbl" text-anchor="start">${escapeHtml(fmtD(t0))}</text>
+            <text x="${W - pad.r}" y="${H - 6}" class="ch-lbl" text-anchor="end">${escapeHtml(fmtD(t1))}</text>
+        </svg>
+        <div class="chart-foot"><span>أحسن رقم</span><b>${fmtKg(last.v)} kg</b></div>`;
+}
+
+function chartPointsFor(records, exerciseId) {
+    const rows = records
+        .filter(r => r.exercise_id === exerciseId)
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    let runMax = 0;
+    const pts = [];
+    rows.forEach(r => {
+        const w = Number(r.weight_kg);
+        if (w > runMax) {
+            runMax = w;
+            pts.push({ t: new Date(r.created_at).getTime(), v: w });
+        }
+    });
+    return pts;
+}
+
+function selectChartLift(hostId, key) {
+    const c = athleteCache[hostId];
+    if (!c) return;
+    const lift = c.lifts.find(l => l.key === key);
+    document.querySelectorAll(`#${hostId} .chart-chip`).forEach(b => b.classList.toggle('active', b.dataset.key === key));
+    const box = document.querySelector(`#${hostId} .chart-box`);
+    if (box) box.innerHTML = lift && lift.id ? chartHtml(chartPointsFor(c.records, lift.id)) : chartHtml([]);
+}
+
+function switchAthleteTab(hostId, which) {
+    document.querySelectorAll(`#${hostId} .seg-tab`).forEach(b => b.classList.toggle('active', b.dataset.tab === which));
+    document.querySelectorAll(`#${hostId} .tab-panel`).forEach(p => p.classList.toggle('hidden', p.dataset.panel !== which));
+}
+
+function badgesFor(records, lifts) {
+    const approved = records.filter(r => r.verification_status === 'approved');
+    const liftsDone = lifts.filter(l => l.id && approved.some(r => r.exercise_id === l.id)).length;
+    const top = approved.reduce((m, r) => Math.max(m, Number(r.weight_kg)), 0);
+    return [
+        { icon: 'check', title: 'أول رقم معتمد', hint: 'أول رقم يتوافق عليه', cur: Math.min(approved.length, 1), max: 1 },
+        { icon: 'dumbbell', title: 'نادي الـ 100', hint: 'رقم معتمد 100 كجم أو أكتر', cur: Math.min(top, 100), max: 100, unit: 'kg' },
+        { icon: 'medal', title: 'الثلاثي الكامل', hint: 'رقم معتمد في Bench وSquat وDeadlift', cur: liftsDone, max: 3 },
+        { icon: 'bolt', title: '5 أرقام', hint: '5 أرقام معتمدة', cur: Math.min(approved.length, 5), max: 5 }
+    ].map(b => Object.assign(b, { on: b.cur >= b.max }));
+}
+
+function recordRowHtml(r, showStatus) {
+    const st = STATUS_LABEL[r.verification_status] || STATUS_LABEL.pending;
+    return `
+        <div class="lb-row rec-row">
+            <div class="rec-ico">${icon('dumbbell', 18)}</div>
+            <div class="user-meta">
+                <h4>${escapeHtml(r.exercises ? r.exercises.name : 'تمرين')}</h4>
+                <p>${escapeHtml(r.reps)} تكرار · ${escapeHtml(timeAgo(r.created_at))}${showStatus ? ` <span class="rec-status ${st.cls}">${st.text}</span>` : ''}</p>
+            </div>
+            <div class="weight-display">${fmtKg(r.weight_kg)}<span class="unit">kg</span></div>
+        </div>`;
+}
+
+async function loadAthleteSections(hostId, userId, profile, isSelf) {
+    const host = document.getElementById(hostId);
+    if (!host) return;
+    host.innerHTML = skeletonRows(3);
+    try {
+        if (exercisesCache.length === 0) await loadExerciseCatalogue();
+        const lifts = big3List();
+
+        let q = supabaseClient
+            .from('records')
+            .select('id,user_id,exercise_id,weight_kg,reps,video_url,verification_status,created_at,exercises!records_exercise_id_fkey(name),profiles!records_user_id_fkey(full_name, is_verified,gym_name,avatar_url)')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .limit(300);
+        const { data, error } = await q;
+        if (error) throw error;
+        const all = data || [];
+        const approved = all.filter(r => r.verification_status === 'approved');
+        athleteCache[hostId] = { records: approved, lifts };
+
+        let rankInfo = null;
+        try { rankInfo = await gymRankFor(userId, profile.gym_name, lifts); } catch (e) { rankInfo = null; }
+        const total = bigTotal(approved, lifts);
+
+        const big3Html = lifts.map(l => {
+            const b = l.id ? bestOf(approved, l.id) : null;
+            if (!b) {
+                return `
+                <div class="big-card empty">
+                    <div class="big-top"><span class="big-en">${l.en}</span></div>
+                    <div class="big-val">—</div>
+                    <span class="big-ar">لسه مفيش رقم معتمد</span>
+                </div>`;
+            }
+            const pts = chartPointsFor(approved, l.id);
+            const lv = levelFor(l.key, Number(b.weight_kg), profile.body_weight);
+            const delta = pts.length >= 2 ? pts[pts.length - 1].v - pts[pts.length - 2].v : 0;
+            const ratio = Number(profile.body_weight) > 0 ? (Number(b.weight_kg) / Number(profile.body_weight)).toFixed(2) : null;
+            return `
+                <div class="big-card lv${lv.lvl}">
+                    <div class="big-top"><span class="big-en">${l.en}</span><span class="lv-chip">${lv.name}</span></div>
+                    <div class="big-val">${fmtKg(b.weight_kg)}<span>kg</span></div>
+                    <div class="big-meta">${delta > 0 ? `<span class="trend up">+${fmtKg(delta)}</span>` : '<span class="trend"></span>'}${sparkHtml(pts)}</div>
+                    <div class="lv-bar"><i style="width:${lv.pct}%"></i></div>
+                    <span class="big-ar">${lv.next ? 'باقي ' + fmtKg(lv.next - Number(b.weight_kg)) + ' كجم لـ ' + lv.nextName : 'أعلى مستوى'}${ratio ? ' · ' + ratio + 'x وزنك' : ''}</span>
+                </div>`;
+        }).join('');
+
+        const likes = await fetchLikes(all.map(r => r.id));
+        all.forEach(r => { feedCache[r.id] = r; });
+        const posts = all.filter(r => isSelf || r.verification_status === 'approved');
+        const postsHtml = posts.length
+            ? posts.map(r => achievementCardHtml(r, likes, { compact: true })).join('')
+            : `<div class="empty-state compact">${icon('video', 28)}<p>مفيش منشورات لسه.</p></div>`;
+
+        const numsRows = (isSelf ? all : approved);
+        const numsHtml = isSelf
+            ? '<div id="profile-pr-list"></div>'
+            : (numsRows.length ? numsRows.map(r => recordRowHtml(r, false)).join('') : `<div class="empty-state compact"><p>مفيش أرقام معتمدة لسه.</p></div>`);
+
+        const badges = badgesFor(all, lifts);
+        const firstLift = lifts.find(l => l.id && approved.some(r => r.exercise_id === l.id)) || lifts[0];
+
+        host.innerHTML = `
+            ${(rankInfo || total > 0) ? `
+            <div class="rank-strip">
+                ${rankInfo ? `<div class="rs-item"><span class="rs-lbl">ترتيبه في جيمه</span><b>#${rankInfo.rank}<small> من ${rankInfo.of}</small></b></div>` : ''}
+                <div class="rs-item"><span class="rs-lbl">مجموع Big 3</span><b>${total > 0 ? fmtKg(total) : '—'}<small> kg</small></b></div>
+            </div>` : ''}
+            <div class="sec-title"><h3>الأرقام الأساسية</h3></div>
+            <div class="big-grid">${big3Html}</div>
+
+            <div class="sec-title"><h3>تطور القوة</h3></div>
+            <div class="chart-card">
+                <div class="chart-chips">
+                    ${lifts.map(l => `<button type="button" class="chart-chip ${l.key === firstLift.key ? 'active' : ''}" data-key="${l.key}" onclick="selectChartLift('${hostId}','${l.key}')">${l.ar}</button>`).join('')}
+                </div>
+                <div class="chart-box">${firstLift.id ? chartHtml(chartPointsFor(approved, firstLift.id)) : chartHtml([])}</div>
+            </div>
+
+            <div class="sec-title"><h3>الشارات</h3></div>
+            <div class="badge-grid">
+                ${badges.map(b => `
+                    <div class="ach-badge ${b.on ? 'on' : ''}" title="${escapeHtml(b.hint)}">
+                        <span class="ab-ico">${icon(b.on ? b.icon : 'lock', 22)}</span>
+                        <span class="ab-t">${b.title}</span>
+                        <span class="ab-h">${b.on ? 'تم الإنجاز' : b.hint}</span>
+                        <span class="ab-prog"><i style="width:${Math.round(b.cur / b.max * 100)}%"></i></span>
+                        <span class="ab-num">${fmtKg(b.cur)}/${b.max}</span>
+                    </div>`).join('')}
+            </div>
+
+            <div class="seg-tabs">
+                <button type="button" class="seg-tab active" data-tab="nums" onclick="switchAthleteTab('${hostId}','nums')">الأرقام القياسية</button>
+                <button type="button" class="seg-tab" data-tab="posts" onclick="switchAthleteTab('${hostId}','posts')">المنشورات</button>
+            </div>
+            <div class="tab-panel" data-panel="nums">${numsHtml}</div>
+            <div class="tab-panel hidden" data-panel="posts">${postsHtml}</div>`;
+        if (isSelf) renderProfilePRs();
+    } catch (err) {
+        console.error('Athlete Sections Error:', err);
+        host.innerHTML = `<div class="empty-state compact"><p>مش قادر أجيب بيانات اللاعب: ${escapeHtml(err.message)}</p></div>`;
+    }
+}
+
+// ==========================================
+// تسجيل PR على خطوات
+// ==========================================
+let prStep = 1;
+let prVideoUrl = null;
+
+function buildPrExerciseGrid() {
+    const grid = document.getElementById('pr-ex-grid');
+    if (!grid) return;
+    const select = document.getElementById('pr-exercise-select');
+    const current = select ? select.value : '';
+    grid.innerHTML = exercisesCache.map(ex => `
+        <button type="button" class="pr-ex ${String(ex.id) === String(current) ? 'active' : ''}" data-id="${escapeHtml(ex.id)}" onclick="pickPrExercise('${escapeHtml(ex.id)}')">
+            ${icon('dumbbell', 18)}<span>${escapeHtml(ex.name)}</span>
+        </button>`).join('');
+}
+
+function pickPrExercise(id) {
+    const select = document.getElementById('pr-exercise-select');
+    if (select) select.value = id;
+    document.querySelectorAll('#pr-ex-grid .pr-ex').forEach(b => b.classList.toggle('active', b.dataset.id === String(id)));
+}
+
+function goPrStep(n) {
+    prStep = n;
+    document.querySelectorAll('#tab-record .pr-step').forEach(p => p.classList.toggle('hidden', Number(p.dataset.step) !== n));
+    const total = 4;
+    document.querySelectorAll('#pr-progress .dot').forEach((d, i) => {
+        d.classList.toggle('done', i + 1 < n);
+        d.classList.toggle('active', i + 1 === n);
+    });
+    const titles = { 1: 'اختار التمرين', 2: 'الوزن والتكرارات', 3: 'فيديو الإثبات', 4: 'راجع وابعت' };
+    const t = document.getElementById('pr-step-title');
+    const c = document.getElementById('pr-step-count');
+    const prog = document.getElementById('pr-progress-wrap');
+    if (prog) prog.classList.toggle('hidden', n > total);
+    if (t) t.textContent = titles[n] || '';
+    if (c) c.textContent = n <= total ? `خطوة ${n} من ${total}` : '';
+    if (n === 4) fillPrReview();
+}
+
+function nextPrStep() {
+    if (prStep === 1) {
+        const id = document.getElementById('pr-exercise-select').value;
+        if (!id) return showToast('اختار التمرين الأول', 'error');
+    }
+    if (prStep === 2) {
+        const w = parseFloat(document.getElementById('pr-weight-input').value);
+        const r = parseInt(document.getElementById('pr-reps-input').value, 10);
+        if (!Number.isFinite(w) || w <= 0) return showToast('اكتب وزن صحيح', 'error');
+        if (!Number.isFinite(r) || r <= 0) return showToast('اكتب عدد تكرارات صحيح', 'error');
+    }
+    if (prStep === 3) {
+        const f = document.getElementById('video-upload-input');
+        if (!f.files || f.files.length === 0) return showToast('اختار فيديو الإثبات الأول', 'error');
+    }
+    goPrStep(Math.min(4, prStep + 1));
+}
+
+function prevPrStep() {
+    goPrStep(Math.max(1, prStep - 1));
+}
+
+function fillPrReview() {
+    const select = document.getElementById('pr-exercise-select');
+    const opt = select && select.options[select.selectedIndex];
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('pr-review-ex', opt ? opt.textContent : '—');
+    set('pr-review-weight', document.getElementById('pr-weight-input').value || '—');
+    set('pr-review-reps', document.getElementById('pr-reps-input').value || '—');
+    const v = document.getElementById('pr-review-video');
+    if (v && prVideoUrl) v.src = prVideoUrl;
+}
+
+function showPrDone() {
+    document.querySelectorAll('#tab-record .pr-step').forEach(p => p.classList.toggle('hidden', p.dataset.step !== 'done'));
+    const prog = document.getElementById('pr-progress-wrap');
+    if (prog) prog.classList.add('hidden');
+    prStep = 5;
+}
+
+function resetPrWizardFields() {
+    const w = document.getElementById('pr-weight-input'); if (w) w.value = '';
+    const r = document.getElementById('pr-reps-input'); if (r) r.value = '';
+    const f = document.getElementById('video-upload-input'); if (f) f.value = '';
+    const z = document.getElementById('upload-zone'); if (z) z.classList.remove('selected', 'hidden');
+    const t = document.getElementById('upload-status-title'); if (t) t.innerText = 'اضغط لاختيار فيديو التمرين من المعرض';
+    const wrap = document.getElementById('pr-video-wrap'); if (wrap) wrap.classList.add('hidden');
+    if (prVideoUrl) { URL.revokeObjectURL(prVideoUrl); prVideoUrl = null; }
+}
+
+function resetPrWizard() {
+    resetPrWizardFields();
+    const sel = document.getElementById('pr-exercise-select'); if (sel) sel.value = '';
+    buildPrExerciseGrid();
+    goPrStep(1);
+}
+
 
 // ==========================================
 // 10. التحديات
@@ -884,8 +1483,13 @@ function handleVideoSelected(input) {
     }
 
     dropzone.classList.add('selected');
-    statusTitle.innerText = `✓ تم اختيار: ${file.name}`;
-    showToast('تم اختيار الفيديو بنجاح!');
+    statusTitle.innerText = 'تم اختيار: ' + file.name;
+    if (prVideoUrl) URL.revokeObjectURL(prVideoUrl);
+    prVideoUrl = URL.createObjectURL(file);
+    const pv = document.getElementById('pr-video-preview');
+    const pw = document.getElementById('pr-video-wrap');
+    if (pv && pw) { pv.src = prVideoUrl; pw.classList.remove('hidden'); }
+    dropzone.classList.add('hidden');
 }
 
 // بيرفع الفيديو على Supabase Storage ويرجع الرابط
@@ -912,6 +1516,7 @@ async function uploadPrVideo(file) {
 
 async function handlePRSubmit(e) {
     e.preventDefault();
+    if (prStep !== 4) return;
 
     const weightVal = parseFloat(document.getElementById('pr-weight-input').value);
     const repsVal = parseInt(document.getElementById('pr-reps-input').value, 10);
@@ -947,26 +1552,20 @@ async function handlePRSubmit(e) {
 
         if (error) throw error;
 
-        // 3) نظّف الفورم
-        document.getElementById('pr-weight-input').value = '';
-        document.getElementById('pr-reps-input').value = '';
-        fileInput.value = '';
-        document.getElementById('upload-zone').classList.remove('selected');
-        document.getElementById('upload-status-title').innerText = 'اضغط لاختيار فيديو التمرين من المعرض';
-
-        // 4) حدّث الفيد والبروفايل والترتيب
-        await Promise.all([loadFeed(), renderProfilePRs(), loadProfileStats()]);
+        // 3) حدّث الفيد والبروفايل والترتيب
+        await Promise.all([loadFeed(), loadProfileStats()]);
+        await loadAthleteSections('athlete-sections', currentUser.id, userProfile, true);
         await loadLeaderboard(currentSelectedExerciseId);
-
-        switchTab('nav-feed', 'tab-feed');
-        showToast('تم رفع الفيديو وحفظ الرقم! 🔥');
+        resetPrWizardFields();
+        showPrDone();
+        showToast('تم رفع الفيديو وحفظ الرقم');
     } catch (error) {
         console.error('PR Submit Error:', error);
         showToast('مشكلة في حفظ الرقم: ' + error.message, 'error');
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerText = 'إرسال الفيديو للتحقق والكابتن المراجع 🚀';
+            submitBtn.innerText = 'إرسال للمراجعة';
         }
     }
 }
@@ -1208,7 +1807,7 @@ async function loadSuggestions() {
             return;
         }
         box.innerHTML = `
-            <div class="section-header"><h3>ناس ممكن تعرفهم 👥</h3></div>
+            <div class="section-header"><h3>ناس ممكن تعرفهم</h3></div>
             <div class="suggest-row">
                 ${top.map(p => `
                     <div class="suggest-card" onclick="openUserProfile('${escapeHtml(p.id)}')">
@@ -1261,20 +1860,11 @@ async function openUserProfile(userId) {
         if (!p) throw new Error('البروفايل مش موجود');
 
         const records = recordsRes.data || [];
-        const prHtml = records.length === 0
-            ? '<div class="search-note">مفيش أرقام معتمدة لسه</div>'
-            : records.map(r => `
-                <div class="list-card" style="margin-bottom:8px;">
-                    <div class="user-meta"><h4>${escapeHtml(r.exercises ? r.exercises.name : 'تمرين')}</h4>
-                    <p>${escapeHtml(r.reps)} تكرار • ${escapeHtml(timeAgo(r.created_at))}</p></div>
-                    <div class="weight-display">${escapeHtml(r.weight_kg)} <span class="unit">KG</span></div>
-                </div>`).join('');
-
         body.innerHTML = `
             <div class="uv-head">
                 <div class="profile-avatar-lg">${avatarInner(p.avatar_url, p.full_name)}</div>
                 <h3 class="profile-name">${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h3>
-                <p class="profile-gym-tag">📍 ${escapeHtml(p.gym_name || 'بدون جيم')}</p>
+                <p class="profile-gym-tag">${icon('pin', 14)} ${escapeHtml(p.gym_name || 'بدون جيم')}</p>
                 ${p.bio ? `<p class="profile-bio">${escapeHtml(p.bio)}</p>` : ''}
             </div>
             <div class="stats-grid social-stats">
@@ -1289,8 +1879,8 @@ async function openUserProfile(userId) {
             </div>
             <div id="follow-btn-area"></div>
             ${(userProfile && userProfile.role === 'admin') ? `<button id="verify-btn" class="btn-edit-profile" style="width:100%;margin-top:10px;" onclick="toggleVerified('${escapeHtml(p.id)}', ${p.is_verified ? 'false' : 'true'})">${p.is_verified ? '✕ شيل التوثيق من الحساب' : '✓ وثّق الحساب'}</button>` : ''}
-            <div class="section-header" style="margin-top:14px;"><h3>الأرقام المعتمدة 🏆</h3></div>
-            ${prHtml}`;
+            <div id="user-athlete-sections"></div>`;
+        loadAthleteSections('user-athlete-sections', p.id, p, false);
         renderFollowButton(relRes.data ? relRes.data.status : null);
     } catch (err) {
         console.error('User Profile Error:', err);
@@ -1331,7 +1921,7 @@ function renderFollowButton(status) {
     } else if (status === 'pending') {
         area.innerHTML = '<button class="btn-follow-toggle following" onclick="unfollowUser()">⏳ تم إرسال الطلب (إلغاء)</button>';
     } else {
-        area.innerHTML = '<button class="btn-primary-block" onclick="sendFollowRequest()">طلب متابعة ➕</button>';
+        area.innerHTML = '<button class="btn-primary-block" onclick="sendFollowRequest()">طلب متابعة</button>';
     }
 }
 
@@ -1513,7 +2103,7 @@ async function openNotifications() {
             html += `
                 <div class="list-card notif-item">
                     <div class="user-meta">
-                        <h4>${ok ? '✅ اتوثق رقمك' : '❌ اترفض رقمك'}</h4>
+                        <h4>${ok ? 'اتوثق رقمك' : 'اترفض رقمك'}</h4>
                         <p>${escapeHtml(name)} • ${escapeHtml(r.weight_kg)} كجم × ${escapeHtml(r.reps)} • ${escapeHtml(timeAgo(r.reviewed_at))}</p>
                     </div>
                 </div>`;
@@ -1608,7 +2198,7 @@ async function loadAdminQueue() {
         if (error) throw error;
 
         if (!data || data.length === 0) {
-            box.innerHTML = '<p class="admin-note">مفيش أرقام مستنية مراجعة 👌</p>';
+            box.innerHTML = '<p class="admin-note">مفيش أرقام مستنية مراجعة</p>';
             return;
         }
 
