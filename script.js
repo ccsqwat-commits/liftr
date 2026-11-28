@@ -154,6 +154,7 @@ async function enterApp() {
         loadSuggestions();
         setupAvatarCropEvents();
         startBell();
+        startPresence();
     } catch (err) {
         console.error('Load Error:', err);
         showToast('فيه مشكلة في تحميل البيانات: ' + err.message, 'error');
@@ -274,6 +275,7 @@ async function handleLogout() {
         console.error(err);
     }
     stopBell();
+    stopPresence();
     currentUser = null;
     exercisesCache = [];
     currentSelectedExerciseId = null;
@@ -643,12 +645,65 @@ function renderLeaderboard() {
 // ==========================================
 // 8. البروفايل الشخصي (من وإلى الداتابيز)
 // ==========================================
+// ==========================================
+// فاتح دلوقتي + آخر ظهور
+// ==========================================
+let presenceAvailable = true;
+let presenceTimer = null;
+const PRESENCE_ONLINE_MS = 2 * 60 * 1000;
+
+function presCols() { return presenceAvailable ? ', last_seen_at' : ''; }
+
+function presenceHtml(p) {
+    if (!presenceAvailable || !p || !p.last_seen_at) return '';
+    const age = Date.now() - new Date(p.last_seen_at).getTime();
+    if (age < PRESENCE_ONLINE_MS) {
+        return '<span style="color:#2ecc71;font-weight:700;"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#2ecc71;margin-inline-end:5px;"></i>فاتح دلوقتي</span>';
+    }
+    return '<span style="opacity:.75;">آخر ظهور ' + escapeHtml(timeAgo(p.last_seen_at)) + '</span>';
+}
+
+async function presenceBeat() {
+    if (!presenceAvailable || !currentUser || !userProfile || userProfile.hide_activity) return;
+    try {
+        const { error } = await supabaseClient.from('profiles')
+            .update({ last_seen_at: new Date().toISOString() })
+            .eq('id', currentUser.id);
+        if (error) throw error;
+    } catch (err) {
+        console.error('Presence Error:', err);
+        presenceAvailable = false;
+        stopPresence();
+    }
+}
+
+function startPresence() {
+    stopPresence();
+    if (!presenceAvailable) return;
+    presenceBeat();
+    presenceTimer = setInterval(() => { if (!document.hidden) presenceBeat(); }, 60000);
+}
+
+function stopPresence() {
+    if (presenceTimer) clearInterval(presenceTimer);
+    presenceTimer = null;
+}
+
+document.addEventListener('visibilitychange', () => { presenceBeat(); });
+
 async function loadProfile() {
-    const { data, error } = await supabaseClient
+    const baseCols = 'id, full_name, is_verified, gym_name, bio, body_weight, height, training_experience, avatar_url, role';
+    let profRes = await supabaseClient
         .from('profiles')
-        .select('id, full_name, is_verified, gym_name, bio, body_weight, height, training_experience, avatar_url, role')
+        .select(baseCols + (presenceAvailable ? ', hide_activity, last_seen_at' : ''))
         .eq('id', currentUser.id)
         .maybeSingle();
+    if (profRes.error && presenceAvailable) {
+        // أعمدة "فاتح دلوقتي" لسه متضافتش في الداتابيز: نكمل من غيرها
+        presenceAvailable = false;
+        profRes = await supabaseClient.from('profiles').select(baseCols).eq('id', currentUser.id).maybeSingle();
+    }
+    const { data, error } = profRes;
 
     if (error) throw error;
 
@@ -745,6 +800,13 @@ function openEditProfileModal() {
     const expSelect = document.getElementById('edit-exp-select');
     if (expSelect) expSelect.value = userProfile.training_experience || '';
 
+    const hideBox = document.getElementById('edit-hide-activity');
+    if (hideBox) {
+        hideBox.checked = !!userProfile.hide_activity;
+        const row = document.getElementById('hide-activity-row');
+        if (row) row.style.display = presenceAvailable ? '' : 'none';
+    }
+
     document.getElementById('edit-profile-modal').classList.remove('hidden');
 }
 
@@ -762,6 +824,8 @@ async function saveProfileChanges(e) {
     const heightRaw = document.getElementById('edit-height-input').value.trim();
     const expSelect = document.getElementById('edit-exp-select');
     const expValue = expSelect ? expSelect.value : '';
+    const hideBox = document.getElementById('edit-hide-activity');
+    const hideValue = hideBox ? hideBox.checked : false;
 
     if (nameValue.length < 2) {
         showToast('الاسم قصير أوي', 'error');
@@ -790,14 +854,17 @@ async function saveProfileChanges(e) {
         // هنا بنكتب في الداتابيز فعلاً (مش في الذاكرة بس)
         const { data, error } = await supabaseClient
             .from('profiles')
-            .update({
+            .update(Object.assign({
                 full_name: nameValue,
                 gym_name: gymValue || null,
                 bio: bioValue || null,
                 body_weight: weight,
                 height: height,
                 training_experience: expValue || null
-            })
+            }, presenceAvailable ? {
+                hide_activity: hideValue,
+                last_seen_at: hideValue ? null : new Date().toISOString()
+            } : {}))
             .eq('id', currentUser.id)
             .select()
             .single();
@@ -1746,7 +1813,7 @@ async function runUserSearch() {
         const safeTerm = term.replace(/[%_\\]/g, ' ');
         const { data, error } = await supabaseClient
             .from('profiles')
-            .select('id, full_name, is_verified, gym_name, avatar_url')
+            .select('id, full_name, is_verified, gym_name, avatar_url' + presCols())
             .ilike('full_name', `%${safeTerm}%`)
             .neq('id', currentUser.id)
             .limit(20);
@@ -1763,7 +1830,7 @@ async function runUserSearch() {
                         <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
                         <div class="user-meta">
                             <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h4>
-                            <p>${escapeHtml(p.gym_name || 'بدون جيم')}</p>
+                            <p>${escapeHtml(p.gym_name || 'بدون جيم')}${presenceHtml(p) ? ' • ' + presenceHtml(p) : ''}</p>
                         </div>
                     </div>
                     <span class="search-arrow">‹</span>
@@ -1842,7 +1909,7 @@ async function openUserProfile(userId) {
     try {
         const [profileRes, followersRes, followingRes, recordsRes, relRes] = await Promise.all([
             supabaseClient.from('profiles')
-                .select('id, full_name, is_verified, gym_name, bio, body_weight, height, training_experience, avatar_url')
+                .select('id, full_name, is_verified, gym_name, bio, body_weight, height, training_experience, avatar_url' + presCols())
                 .eq('id', userId).maybeSingle(),
             supabaseClient.from('follows').select('*', { count: 'exact', head: true })
                 .eq('following_id', userId).eq('status', 'accepted'),
@@ -1865,6 +1932,7 @@ async function openUserProfile(userId) {
                 <div class="profile-avatar-lg">${avatarInner(p.avatar_url, p.full_name)}</div>
                 <h3 class="profile-name">${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h3>
                 <p class="profile-gym-tag">${icon('pin', 14)} ${escapeHtml(p.gym_name || 'بدون جيم')}</p>
+                ${presenceHtml(p) ? `<p class="profile-gym-tag" style="margin-top:4px;">${presenceHtml(p)}</p>` : ''}
                 ${p.bio ? `<p class="profile-bio">${escapeHtml(p.bio)}</p>` : ''}
             </div>
             <div class="stats-grid social-stats">
@@ -1979,7 +2047,7 @@ async function openFollowList(userId, kind) {
 
         const { data, error } = await supabaseClient
             .from('follows')
-            .select(`${personCol}, created_at, profiles!${fk}(full_name, is_verified, gym_name, avatar_url)`)
+            .select(`${personCol}, created_at, profiles!${fk}(full_name, is_verified, gym_name, avatar_url${presCols()})`)
             .eq(ownerCol, userId)
             .eq('status', 'accepted')
             .order('created_at', { ascending: false })
@@ -2000,7 +2068,7 @@ async function openFollowList(userId, kind) {
                             <div class="mini-avatar">${avatarInner(p.avatar_url, p.full_name)}</div>
                             <div class="user-meta">
                                 <h4>${escapeHtml(p.full_name || 'عضو')}${vBadge(p)}</h4>
-                                <p>${escapeHtml(p.gym_name || 'بدون جيم')}</p>
+                                <p>${escapeHtml(p.gym_name || 'بدون جيم')}${presenceHtml(p) ? ' • ' + presenceHtml(p) : ''}</p>
                             </div>
                         </div>
                         <span class="search-arrow">‹</span>
