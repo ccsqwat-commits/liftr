@@ -17,6 +17,9 @@
 // ==========================================
 let currentSelectedExerciseId = null;
 let isLoginMode = true;
+// لينك "نسيت كلمة المرور" بيرجّعه للموقع بـ type=recovery في اللينك
+let recoveryMode = /type=recovery/.test(window.location.hash) || /type=recovery/.test(window.location.search);
+const recoveryLinkFailed = /error_code=/.test(window.location.hash) && /otp_expired|access_denied/.test(window.location.hash);
 let currentUser = null;
 
 // كتالوج التمارين بيتحمل من الداتابيز (مش مكتوب في الكود)
@@ -109,11 +112,19 @@ window.addEventListener('DOMContentLoaded', async () => {
         const { data: { session }, error } = await supabaseClient.auth.getSession();
         if (error) throw error;
 
-        if (session) {
+        if (recoveryMode && session) {
+            showAuth();
+            openResetModal();
+        } else if (session) {
             currentUser = session.user;
             await enterApp();
         } else {
+            recoveryMode = false;
             showAuth();
+            if (recoveryLinkFailed) {
+                showToast('لينك تغيير كلمة المرور انتهت صلاحيته. اطلب لينك جديد.', 'error');
+                history.replaceState(null, '', appReturnUrl());
+            }
         }
     } catch (err) {
         console.error('Session Error:', err);
@@ -122,7 +133,13 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     // لو رجع من جوجل أو الجلسة اتغيرت
     supabaseClient.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'SIGNED_IN' && session && !currentUser) {
+        if (event === 'PASSWORD_RECOVERY') {
+            recoveryMode = true;
+            showAuth();
+            openResetModal();
+            return;
+        }
+        if (event === 'SIGNED_IN' && session && !currentUser && !recoveryMode) {
             currentUser = session.user;
             await enterApp();
         }
@@ -180,12 +197,77 @@ function toggleAuthMode(e) {
         switchMsg.innerText = 'ليس لديك حساب؟';
         switchLink.innerText = 'إنشاء حساب جديد';
         signupFields.style.display = 'none';
+        const fl = document.getElementById('forgot-pass-row');
+        if (fl) fl.style.display = '';
     } else {
+        const fl = document.getElementById('forgot-pass-row');
+        if (fl) fl.style.display = 'none';
         title.innerText = 'إنشاء حساب جديد';
         submitBtn.innerText = 'تسجيل';
         switchMsg.innerText = 'لديك حساب بالفعل؟';
         switchLink.innerText = 'تسجيل الدخول';
         signupFields.style.display = 'block';
+    }
+}
+
+async function handleForgotPassword(e) {
+    if (e) e.preventDefault();
+    if (window.location.protocol === 'file:') {
+        showToast('افتح الصفحة من لينك (https) مش من ملف على الموبايل', 'error');
+        return;
+    }
+    const email = document.getElementById('auth-email').value.trim();
+    if (!email) {
+        showToast('اكتب إيميلك فوق الأول وبعدين دوس "نسيت كلمة المرور"', 'info');
+        return;
+    }
+    try {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: appReturnUrl() });
+        if (error) throw error;
+        showToast('لو الإيميل ده مسجل، هيوصلك لينك تغيير كلمة المرور. شوف الـSpam كمان.', 'info');
+    } catch (err) {
+        console.error('Reset Error:', err);
+        showToast('المشكلة: ' + err.message, 'error');
+    }
+}
+
+function openResetModal() {
+    const m = document.getElementById('reset-password-modal');
+    if (m) m.classList.remove('hidden');
+}
+
+async function cancelPasswordReset() {
+    recoveryMode = false;
+    document.getElementById('reset-password-modal').classList.add('hidden');
+    history.replaceState(null, '', appReturnUrl());
+    await supabaseClient.auth.signOut();
+    showAuth();
+}
+
+async function saveNewPassword(e) {
+    e.preventDefault();
+    const p1 = document.getElementById('reset-new-password').value;
+    const p2 = document.getElementById('reset-new-password2').value;
+    if (p1.length < 6) { showToast('كلمة المرور لازم تكون 6 حروف على الأقل', 'error'); return; }
+    if (p1 !== p2) { showToast('كلمتين المرور مش زي بعض', 'error'); return; }
+    const btn = document.getElementById('reset-save-btn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.auth.updateUser({ password: p1 });
+        if (error) throw error;
+        recoveryMode = false;
+        document.getElementById('reset-password-modal').classList.add('hidden');
+        document.getElementById('reset-new-password').value = '';
+        document.getElementById('reset-new-password2').value = '';
+        history.replaceState(null, '', appReturnUrl());
+        currentUser = data.user;
+        await enterApp();
+        showToast('تم تغيير كلمة المرور ✅');
+    } catch (err) {
+        console.error('Update Password Error:', err);
+        showToast('المشكلة: ' + err.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 
