@@ -1579,6 +1579,7 @@ function resetPrWizardFields() {
     const w = document.getElementById('pr-weight-input'); if (w) w.value = '';
     const r = document.getElementById('pr-reps-input'); if (r) r.value = '';
     const f = document.getElementById('video-upload-input'); if (f) f.value = '';
+    removeBigPanel();
     const z = document.getElementById('upload-zone'); if (z) z.classList.remove('selected', 'hidden');
     const t = document.getElementById('upload-status-title'); if (t) t.innerText = 'اضغط لاختيار فيديو التمرين من المعرض';
     const wrap = document.getElementById('pr-video-wrap'); if (wrap) wrap.classList.add('hidden');
@@ -1645,6 +1646,160 @@ function triggerVideoUpload() {
     document.getElementById('video-upload-input').click();
 }
 
+// ---------- تصغير الفيديو الكبير (canvas + MediaRecorder) ----------
+const PR_MAX_BYTES = 50 * 1024 * 1024;
+let prBigFile = null;
+let prCompressing = false;
+let prCompressCancel = false;
+
+function fmtMB(b) { return (b / 1048576).toFixed(b >= 10485760 ? 0 : 1); }
+function canCompressVideo() {
+    return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+}
+function removeBigPanel() {
+    const p = document.getElementById('pr-big');
+    if (p) p.remove();
+    prBigFile = null;
+}
+function setBigMsg(txt, isErr) {
+    const m = document.getElementById('pr-big-msg');
+    if (m) { m.textContent = txt; m.classList.toggle('err', !!isErr); }
+}
+
+function showBigVideoPanel(file) {
+    const zone = document.getElementById('upload-zone');
+    if (!zone) return;
+    removeBigPanel();
+    prBigFile = file;
+    const p = document.createElement('div');
+    p.id = 'pr-big';
+    p.className = 'pr-big';
+    const canAuto = canCompressVideo();
+    p.innerHTML = `
+        <div class="pr-big-t">الفيديو ${fmtMB(file.size)} ميجا، والحد الأقصى 50 ميجا</div>
+        <ul class="pr-big-tips">
+            <li>صوّر بجودة 1080p و30 فريم بدل 4K أو 60 فريم، الملف بيصغر 3 لـ5 مرات.</li>
+            <li>خليه على الرفعة نفسها بس، 10 لـ20 ثانية كفاية.</li>
+            ${canAuto ? '<li>أو سيب التطبيق يصغّره لك (بياخد وقت قد مدة الفيديو تقريبًا).</li>' : '<li>المتصفح ده مش بيدعم التصغير التلقائي.</li>'}
+        </ul>
+        ${canAuto ? '<button type="button" id="pr-compress-btn" class="btn-primary-block" onclick="startPrCompress()">صغّر تلقائياً</button>' : ''}
+        <div id="pr-prog" class="pr-prog hidden">
+            <div class="pr-prog-bar"><i id="pr-prog-fill"></i></div>
+            <div class="pr-prog-row"><small id="pr-prog-txt">0%</small><button type="button" class="btn-ghost sm" onclick="cancelPrCompress()">إلغاء</button></div>
+        </div>
+        <div id="pr-big-msg" class="pr-big-msg"></div>`;
+    zone.parentNode.insertBefore(p, zone.nextSibling);
+}
+
+function cancelPrCompress() { prCompressCancel = true; }
+
+async function startPrCompress() {
+    const file = prBigFile;
+    if (!file || prCompressing) return;
+    if (!canCompressVideo()) { setBigMsg('المتصفح ده مش بيدعم التصغير. اتبع النصايح اللي فوق.', true); return; }
+    prCompressing = true;
+    prCompressCancel = false;
+    const btn = document.getElementById('pr-compress-btn');
+    const prog = document.getElementById('pr-prog');
+    const fill = document.getElementById('pr-prog-fill');
+    const txt = document.getElementById('pr-prog-txt');
+    if (btn) btn.classList.add('hidden');
+    if (prog) prog.classList.remove('hidden');
+    setBigMsg('سيب الشاشة مفتوحة لحد ما يخلص، ومتقفلش التطبيق.', false);
+    let url = null, v = null, ac = null, rec = null, stream = null, timer = null;
+    try {
+        url = URL.createObjectURL(file);
+        v = document.createElement('video');
+        v.playsInline = true;
+        v.preload = 'auto';
+        v.src = url;
+        await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('meta')); });
+        const dur = v.duration;
+        if (!isFinite(dur) || dur <= 0 || !v.videoWidth) throw new Error('meta');
+        const sw = v.videoWidth, sh = v.videoHeight;
+        const scale = Math.min(1, 1280 / Math.max(sw, sh), 720 / Math.min(sw, sh));
+        const even = n => Math.max(2, Math.round(n / 2) * 2);
+        const w = even(sw * scale), h = even(sh * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        stream = canvas.captureStream(30);
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            ac = new AC();
+            const srcNode = ac.createMediaElementSource(v);
+            const dest = ac.createMediaStreamDestination();
+            srcNode.connect(dest);
+            dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+            if (ac.state === 'suspended') await ac.resume();
+        } catch (e) { /* من غير صوت */ }
+        const cands = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        const mime = cands.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const targetBytes = 40 * 1024 * 1024;
+        const vbps = Math.max(500000, Math.min(2500000, Math.floor(targetBytes * 8 / dur) - 96000));
+        const opts = { videoBitsPerSecond: vbps, audioBitsPerSecond: 96000 };
+        if (mime) opts.mimeType = mime;
+        rec = new MediaRecorder(stream, opts);
+        const chunks = [];
+        rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        const stopped = new Promise(res => { rec.onstop = res; });
+        const ended = new Promise((res, rej) => { v.onended = res; v.onerror = () => rej(new Error('play')); });
+        rec.start(1000);
+        try { await v.play(); }
+        catch (e) { v.muted = true; await v.play(); }
+        let lastT = -1, lastMove = Date.now();
+        await new Promise((resolve, reject) => {
+            timer = setInterval(() => {
+                if (prCompressCancel) { reject(new Error('cancel')); return; }
+                try { ctx.drawImage(v, 0, 0, w, h); } catch (e) { /* فريم فاضي */ }
+                const pct = Math.min(99, Math.floor(v.currentTime / dur * 100));
+                if (fill) fill.style.width = pct + '%';
+                if (txt) txt.textContent = pct + '%';
+                if (v.currentTime !== lastT) { lastT = v.currentTime; lastMove = Date.now(); }
+                else if (Date.now() - lastMove > 15000) reject(new Error('stall'));
+                if (v.ended) resolve();
+            }, 33);
+            ended.then(resolve, reject);
+        });
+        clearInterval(timer); timer = null;
+        ctx.drawImage(v, 0, 0, w, h);
+        await new Promise(r => setTimeout(r, 300));
+        rec.stop();
+        await stopped;
+        const baseType = (rec.mimeType || mime || 'video/webm').split(';')[0];
+        const ext = baseType.includes('mp4') ? 'mp4' : 'webm';
+        const base = (file.name || 'video').replace(/\.[^.]+$/, '');
+        const out = new File(chunks, base + '-small.' + ext, { type: baseType });
+        if (!out.size) throw new Error('empty');
+        if (out.size >= PR_MAX_BYTES) {
+            setBigMsg('بعد التصغير لسه ' + fmtMB(out.size) + ' ميجا، أكبر من 50. قصّر الفيديو وجرب تاني.', true);
+            return;
+        }
+        const input = document.getElementById('video-upload-input');
+        const dt = new DataTransfer();
+        dt.items.add(out);
+        input.files = dt.files;
+        if (!input.files || input.files.length === 0) throw new Error('assign');
+        removeBigPanel();
+        handleVideoSelected(input);
+        showToast('الفيديو بقى ' + fmtMB(out.size) + ' ميجا ✓', 'success');
+    } catch (err) {
+        console.error('Compress Error:', err);
+        if (err && err.message === 'cancel') setBigMsg('اتلغى التصغير. تقدر تختار فيديو تاني أو تحاول تاني.', false);
+        else setBigMsg('مقدرتش أصغّر الفيديو على الموبايل ده. اتبع النصايح اللي فوق وجرب فيديو أصغر.', true);
+    } finally {
+        if (timer) clearInterval(timer);
+        try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* خلاص */ }
+        try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) { /* خلاص */ }
+        try { if (v) { v.pause(); v.removeAttribute('src'); v.load(); } } catch (e) { /* خلاص */ }
+        try { if (ac) ac.close(); } catch (e) { /* خلاص */ }
+        if (url) URL.revokeObjectURL(url);
+        prCompressing = false;
+        const pg = document.getElementById('pr-prog'); if (pg) pg.classList.add('hidden');
+        const b2 = document.getElementById('pr-compress-btn'); if (b2) b2.classList.remove('hidden');
+    }
+}
+
 function handleVideoSelected(input) {
     const dropzone = document.getElementById('upload-zone');
     const statusTitle = document.getElementById('upload-status-title');
@@ -1652,7 +1807,7 @@ function handleVideoSelected(input) {
     if (!input.files || input.files.length === 0) return;
 
     const file = input.files[0];
-    const maxBytes = 50 * 1024 * 1024;
+    const maxBytes = PR_MAX_BYTES;
 
     if (!file.type.startsWith('video/')) {
         showToast('الملف لازم يكون فيديو', 'error');
@@ -1661,10 +1816,12 @@ function handleVideoSelected(input) {
     }
 
     if (file.size > maxBytes) {
-        showToast('الفيديو أكبر من 50 ميجا، قصره شوية', 'error');
         input.value = '';
+        showToast('الفيديو أكبر من 50 ميجا', 'error');
+        showBigVideoPanel(file);
         return;
     }
+    removeBigPanel();
 
     dropzone.classList.add('selected');
     statusTitle.innerText = 'تم اختيار: ' + file.name;
