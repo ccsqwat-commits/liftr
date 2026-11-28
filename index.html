@@ -238,21 +238,23 @@
             </div>
 
             <div id="tab-profile" class="animated-tab hidden">
-                <div class="profile-header-card">
-                    <div class="profile-avatar-wrapper">
-                        <div class="profile-avatar-lg" id="profile-avatar-char">م</div>
+                <div class="profile-header-card side">
+                    <div class="ph-row">
+                        <div class="profile-avatar-wrapper">
+                            <div class="profile-avatar-lg" id="profile-avatar-char">م</div>
                         <button type="button" class="avatar-edit-btn" aria-label="تغيير الصورة" onclick="triggerAvatarPick()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
                         <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="onAvatarFilePicked(this)">
+                        </div>
+                        <div class="ph-text">
+                            <h3 class="profile-name" id="profile-name-text">مستخدم جديد</h3>
+                            <div class="profile-gym-banner empty" id="user-gym-name"><span>لم يتم تحديد الجيم</span></div>
+                        </div>
                     </div>
-                    <div class="profile-title-area">
-                        <h3 class="profile-name" id="profile-name-text">مستخدم جديد</h3>
-                        <p class="profile-gym-tag" id="user-gym-name">لم يتم تحديد الجيم</p>
-                        <p class="profile-bio" id="user-bio-text">لا يوجد بايو</p>
-                        <div class="profile-actions-row">
+                    <p class="profile-bio" id="user-bio-text">لا يوجد بايو</p>
+                    <div class="profile-actions-row">
                             <button class="btn-edit-profile" onclick="openEditProfileModal()">تعديل البروفايل والجيم</button>
                             <button id="admin-open-btn" class="btn-edit-profile hidden" onclick="openAdminTab()">🛡️ مراجعة الأرقام</button>
                         </div>
-                    </div>
                     <div class="stats-grid social-stats">
                         <div class="stat-card clickable" onclick="openFollowList(currentUser.id, 'followers')"><div class="val" id="followers-val">0</div><div class="lbl">متابعون</div></div>
                         <div class="stat-card clickable" onclick="openFollowList(currentUser.id, 'following')"><div class="val" id="following-val">0</div><div class="lbl">يتابع</div></div>
@@ -260,11 +262,7 @@
                     </div>
                 </div>
                 <div class="section-header"><h3>البيانات البدنية</h3></div>
-                <div class="fitness-body-grid">
-                    <div class="body-stat-item"><span class="label">وزن الجسم</span><span class="val" id="body-weight-val">غير محدد</span></div>
-                    <div class="body-stat-item"><span class="label">الطول</span><span class="val" id="body-height-val">غير محدد</span></div>
-                    <div class="body-stat-item"><span class="label">خبرة التمرين</span><span class="val" id="body-exp-val">غير محدد</span></div>
-                </div>
+                <div class="phys-grid" id="phys-grid"></div>
                 <div id="athlete-sections"></div>
             </div>
         </main>
@@ -360,6 +358,11 @@
             <button id="nav-challenges" class="nav-link" onclick="switchTab('nav-challenges', 'tab-challenges')"><span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 2.6v6c0 4.6-3.2 7.7-7.5 9.4-4.3-1.7-7.5-4.8-7.5-9.4v-6L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span><span class="nav-label">تحديات</span></button>
             <button id="nav-profile" class="nav-link" onclick="switchTab('nav-profile', 'tab-profile')"><span class="nav-icon blue-user-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span><span class="nav-label">بروفايلي</span></button>
         </nav>
+    </div>
+
+    <div id="avatar-lightbox" class="lightbox hidden" onclick="if(event.target===this||event.target.classList.contains('lb-close'))closeAvatarLightbox()">
+        <button type="button" class="lb-close" aria-label="إغلاق">✕</button>
+        <img id="avatar-lightbox-img" alt="">
     </div>
 
     <div id="reset-password-modal" class="modal-overlay hidden" style="position:fixed;z-index:2000;">
