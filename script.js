@@ -3040,7 +3040,7 @@ function playTick(kind) {
             o.frequency.value = hz;
             const st = t0 + i * 0.09;
             g.gain.setValueAtTime(0.0001, st);
-            g.gain.exponentialRampToValueAtTime(0.06, st + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.14, st + 0.015);
             g.gain.exponentialRampToValueAtTime(0.0001, st + 0.16);
             o.connect(g); g.connect(audioCtx.destination);
             o.start(st); o.stop(st + 0.18);
