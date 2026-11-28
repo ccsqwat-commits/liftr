@@ -2831,7 +2831,7 @@ function renderDmComposer(status) {
             <input id="dm-input" type="text" maxlength="1000" placeholder="اكتب رسالة..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendDm();}">
             <button type="button" id="dm-send" class="dm-send" aria-label="إرسال" onclick="sendDm()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>`;
     } else if (status === 'blocked_by_me') {
-        c.innerHTML = '<div class="dm-note">انت حاظر اللاعب ده.</div><button type="button" class="btn-edit-profile" onclick="dmUnblockPeer()">إلغاء الحظر</button>';
+        c.innerHTML = '<div class="dm-block-bar"><div class="dm-note">انت حاظر اللاعب ده.</div><button type="button" class="btn-unblock" onclick="dmUnblockPeer()">إلغاء الحظر</button></div>';
     } else {
         c.innerHTML = '<div class="dm-note">مش متاح تبعت رسايل للاعب ده دلوقتي.</div>';
     }
@@ -3202,6 +3202,18 @@ async function unblockUser(id) {
     }
 }
 
+async function unblockFromProfile(id) {
+    try {
+        const { error } = await supabaseClient.from('dm_blocks').delete()
+            .eq('blocker_id', currentUser.id).eq('blocked_id', id);
+        if (error) throw error;
+        showToast('تم إلغاء الحظر', 'info');
+        renderMsgButton(id);
+    } catch (err) {
+        showToast('مش قادر ألغي الحظر', 'error');
+    }
+}
+
 // زرار "رسالة" في بروفايل لاعب تاني
 async function renderMsgButton(userId) {
     const area = dmEl('msg-btn-area');
@@ -3210,7 +3222,11 @@ async function renderMsgButton(userId) {
         const { data, error } = await supabaseClient.rpc('dm_chat_status', { p_other: userId });
         if (error || !data) return;
         if (viewedUserId !== userId) return;
-        area.innerHTML = (data === 'ok' || data === 'blocked_by_me')
+        if (data === 'blocked_by_me') {
+            area.innerHTML = `<div class="dm-block-bar"><div class="dm-note">انت حاظر اللاعب ده.</div><button type="button" class="btn-unblock" onclick="unblockFromProfile('${escapeHtml(userId)}')">إلغاء الحظر</button></div>`;
+            return;
+        }
+        area.innerHTML = (data === 'ok')
             ? `<button type="button" class="btn-edit-profile dm-msg-btn" onclick="openChat('${escapeHtml(userId)}')">رسالة</button>`
             : '<p class="dm-note-sm">الرسايل مش متاحة مع اللاعب ده.</p>';
     } catch (e) { /* الجداول لسه متعملتش */ }
