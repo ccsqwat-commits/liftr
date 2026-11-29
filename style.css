@@ -2398,3 +2398,10 @@ body { overflow-x: clip; }
 .dm-selbar .dm-sel-del{color:#fff}
 .dm-b.sel{box-shadow:0 0 0 3px rgba(255,255,255,.85);filter:brightness(1.12)}
 .dm-b.sel::after{content:"✓";position:absolute;top:-8px;inset-inline-start:-8px;width:20px;height:20px;border-radius:50%;background:#25d366;color:#fff;font-size:12px;font-weight:800;font-style:normal;display:flex;align-items:center;justify-content:center;line-height:1}
+
+
+/* منع نط الصفحة عند المتابعة */
+#user-profile-body, #user-profile-modal .modal-card, #user-profile-modal { overflow-anchor: none; }
+#follow-btn-area { min-height: 46px; }
+#msg-btn-area { min-height: 46px; }
+#follow-btn-area .btn-follow-toggle, #follow-btn-area .btn-primary-block { min-height: 46px; box-sizing: border-box; }
