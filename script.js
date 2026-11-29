@@ -161,11 +161,18 @@ function showAuth() {
 }
 
 // كل اللي بيحصل بعد ما نتأكد إن فيه مستخدم
-async function enterApp() {
+let enterAppPromise = null;
+function enterApp() {
+    if (enterAppPromise) return enterAppPromise;
+    enterAppPromise = enterAppRun().finally(() => { enterAppPromise = null; });
+    return enterAppPromise;
+}
+
+async function enterAppRun() {
     showApp();
     try {
         await loadExerciseCatalogue();
-        renderExerciseCarousel('all');
+        renderExerciseCarousel('all', true);
         await Promise.all([loadProfile(), loadFeed(), loadChallenges()]);
         if (currentSelectedExerciseId) await loadLeaderboard(currentSelectedExerciseId);
         loadSuggestions();
@@ -432,7 +439,7 @@ function filterMuscleGroup(chipEl, category) {
     renderExerciseCarousel(category);
 }
 
-function renderExerciseCarousel(category) {
+function renderExerciseCarousel(category, skipLoad) {
     const container = document.getElementById('exercises-carousel-container');
     if (!container) return;
 
@@ -463,7 +470,7 @@ function renderExerciseCarousel(category) {
         container.appendChild(btn);
     });
 
-    if (currentSelectedExerciseId) {
+    if (currentSelectedExerciseId && !skipLoad) {
         loadLeaderboard(currentSelectedExerciseId);
     }
 }
