@@ -4000,6 +4000,7 @@ const DM_RX_ALL_PARSED = DM_RX_ALL.map(c => {
 });
 let dmRxTimer = null;
 let dmRxPickMid = null;
+let dmRxPickAt = 0;
 
 async function dmLoadReactions(msgs) {
     try {
@@ -4050,6 +4051,7 @@ function dmRxOpenPicker(bubble) {
     if (dmRxPickMid === mid && document.getElementById('dm-rx-pick')) return;
     dmRxClosePicker();
     dmRxPickMid = mid;
+    dmRxPickAt = Date.now();
     const mine = (dmRx[mid] || []).find(r => r.user_id === currentUser.id);
     const p = document.createElement('div');
     p.id = 'dm-rx-pick';
@@ -4154,7 +4156,7 @@ function dmRxBind(box) {
         if (dmRxTimer && (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10)) clear();
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => box.addEventListener(t, clear));
-    box.addEventListener('scroll', () => { clear(); dmRxClosePicker(); }, { passive: true });
+    box.addEventListener('scroll', () => { clear(); if (Date.now() - dmRxPickAt > 900) dmRxClosePicker(); }, { passive: true });
     box.addEventListener('contextmenu', ev => {
         const b = ev.target.closest('.dm-b[data-mid]');
         if (!b) return;
