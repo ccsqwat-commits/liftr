@@ -48,34 +48,59 @@
         </div>
 
         <div class="auth-card">
-            <h2 id="auth-title">تسجيل الدخول</h2>
-            
+            <h2 id="auth-title">أهلا بعودتك</h2>
+            <p class="auth-subtitle">سجّل دخولك وواصل رحلتك نحو القمة</p>
+
             <form id="auth-form" onsubmit="handleAuthSubmit(event)">
-                <div class="form-group">
-                    <label class="form-label" for="auth-email">البريد الإلكتروني</label>
-                    <input type="email" id="auth-email" class="form-control" placeholder="name@example.com" required>
+                <div class="auth-field">
+                    <div class="af-body">
+                        <label class="af-label" for="auth-email">البريد الإلكتروني</label>
+                        <input type="email" id="auth-email" class="af-input" placeholder="name@example.com" required>
+                    </div>
+                    <span class="af-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+                    </span>
                 </div>
-                <div class="form-group">
-                    <label class="form-label" for="auth-password">كلمة المرور</label>
-                    <input type="password" id="auth-password" class="form-control" placeholder="••••••••" required minlength="6">
+                <div class="auth-field">
+                    <button type="button" class="af-eye" onclick="var i=document.getElementById('auth-password');var s=i.type==='password';i.type=s?'text':'password';this.classList.toggle('on',s);" aria-label="إظهار أو إخفاء كلمة المرور">
+                        <svg class="eye-open" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-closed" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5 20 19.5"/><path d="M10.6 6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.1 9.5 6.1a17 17 0 0 1-2.7 3.3M6.4 7A16 16 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                    </button>
+                    <div class="af-body">
+                        <label class="af-label" for="auth-password">كلمة المرور</label>
+                        <input type="password" id="auth-password" class="af-input" placeholder="••••••••" required minlength="6">
+                    </div>
+                    <span class="af-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.3" r="1.3" fill="currentColor" stroke="none"/></svg>
+                    </span>
                 </div>
 
-                <div id="forgot-pass-row" style="margin:-6px 0 12px;text-align:start;">
-                    <a href="#" onclick="handleForgotPassword(event)" style="font-size:13px;color:inherit;opacity:.8;text-decoration:underline;">نسيت كلمة المرور؟</a>
+                <div id="forgot-pass-row">
+                    <a href="#" onclick="handleForgotPassword(event)">نسيت كلمة المرور؟</a>
                 </div>
 
                 <div id="signup-fields" style="display: none;">
-                    <div class="form-group">
-                        <label class="form-label" for="auth-name">الاسم الشخصي</label>
-                        <input type="text" id="auth-name" class="form-control" placeholder="مثال: محمد علي">
+                    <div class="auth-field">
+                        <div class="af-body">
+                            <label class="af-label" for="auth-name">الاسم الشخصي</label>
+                            <input type="text" id="auth-name" class="af-input" placeholder="مثال: محمد علي">
+                        </div>
+                        <span class="af-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
+                        </span>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="auth-gym">اسم الجيم (اختياري حالياً)</label>
-                        <input type="text" id="auth-gym" class="form-control" placeholder="مثال: One Fit GYM">
+                    <div class="auth-field">
+                        <div class="af-body">
+                            <label class="af-label" for="auth-gym">اسم الجيم (اختياري حالياً)</label>
+                            <input type="text" id="auth-gym" class="af-input" placeholder="مثال: One Fit GYM">
+                        </div>
+                        <span class="af-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5 4 4m0 0v3m0-3h3M17.5 6.5 20 4m0 0v3m0-3h-3M6.5 17.5 4 20m0 0v-3m0 3h3M17.5 17.5 20 20m0 0v-3m0 3h-3"/><path d="M9 9h6v6H9z" opacity="0"/><path d="M7.8 10.2h8.4M7.8 13.8h8.4" opacity="0"/><rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1.2"/></svg>
+                        </span>
                     </div>
                 </div>
 
-                <button type="submit" id="auth-submit-btn" class="btn-primary-block">دخول</button>
+                <button type="submit" id="auth-submit-btn" class="btn-primary-block auth-submit">دخول</button>
             </form>
 
             <div class="auth-divider">أو</div>
@@ -94,6 +119,11 @@
                 <span id="auth-switch-msg">ليس لديك حساب؟</span>
                 <a href="#" id="auth-switch-link" onclick="toggleAuthMode(event)">إنشاء حساب جديد</a>
             </p>
+        </div>
+
+        <div class="auth-foot" aria-hidden="true">
+            <p class="auth-foot-line">TRAIN HARD. EARN YOUR RANK.</p>
+            <img src="Picsart_26-11-29_07-38-13-939.png" alt="" class="auth-watermark" onerror="this.style.display='none';">
         </div>
     </div>
 
