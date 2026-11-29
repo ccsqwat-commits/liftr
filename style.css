@@ -2354,3 +2354,24 @@ body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
     .animated-tab, .animated-tab.slide-from-left, .animated-tab.slide-from-right { animation: none; }
 }
+
+/* ريأكشنات الشات */
+.dm-b[data-mid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;position:relative}
+.dm-rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.dm-rx-c{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.28);color:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+.dm-b.th .dm-rx-c{background:rgba(255,255,255,.06);border-color:var(--border)}
+.dm-rx-c b{font-size:11px;font-weight:800}
+.dm-rx-c.mine{border-color:var(--accent-red);box-shadow:0 0 0 1px var(--accent-red) inset}
+.dm-rx-pick{position:fixed;z-index:100000;display:flex;direction:ltr;gap:2px;padding:6px 8px;border-radius:26px;background:var(--bg-card,#1b1b1b);border:1px solid var(--border,#333);box-shadow:0 6px 24px rgba(0,0,0,.55);animation:dmRxPop .14s ease-out}
+.dm-rx-pick button{width:38px;height:38px;border:0;border-radius:50%;background:transparent;font-size:23px;line-height:1;cursor:pointer;padding:0}
+.dm-rx-pick button:active{transform:scale(1.25)}
+.dm-rx-pick button.on{background:rgba(255,255,255,.14)}
+@keyframes dmRxPop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+
+.dm-rx-pick button.more{font-size:22px;font-weight:700;color:var(--text-muted,#aaa);background:rgba(255,255,255,.08)}
+.dm-rx-pick.full{flex-direction:column;border-radius:18px;width:min(320px,calc(100vw - 16px));padding:6px}
+.dm-rx-tabs{display:flex;justify-content:space-around;border-bottom:1px solid var(--border,#333);padding-bottom:4px;margin-bottom:4px}
+.dm-rx-tabs button{width:40px;height:34px;font-size:19px;border-radius:10px}
+.dm-rx-tabs button.on{background:rgba(255,255,255,.14)}
+.dm-rx-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;max-height:min(240px,38vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dm-rx-grid button{width:100%;height:38px;font-size:22px}
