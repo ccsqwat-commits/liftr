@@ -2295,9 +2295,27 @@ function closeUserProfile() {
     loadSuggestions();
 }
 
+function keepScrollPos(fn) {
+    const sc = [];
+    let el = document.getElementById('user-profile-body');
+    while (el) {
+        if (el.scrollTop > 0) sc.push([el, el.scrollTop]);
+        el = el.parentElement;
+    }
+    const wy = window.scrollY;
+    fn();
+    const restore = () => { sc.forEach(([e, t]) => { e.scrollTop = t; }); if (window.scrollY !== wy) window.scrollTo(0, wy); };
+    restore();
+    requestAnimationFrame(restore);
+}
+
 function renderFollowButton(status) {
     const area = document.getElementById('follow-btn-area');
     if (!area) return;
+    keepScrollPos(() => renderFollowButtonInner(area, status));
+}
+
+function renderFollowButtonInner(area, status) {
     if (status === 'accepted') {
         area.innerHTML = '<button class="btn-follow-toggle following" onclick="unfollowUser()">✓ بتتابعه (إلغاء المتابعة)</button>';
     } else if (status === 'pending') {
