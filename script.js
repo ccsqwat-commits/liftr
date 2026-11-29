@@ -2817,6 +2817,8 @@ let dmRenderKey = '';
 let dmLastRaw = [];
 let dmSearchTimer = null;
 let dmBusy = false;
+let dmRx = {};
+let dmRxSig = '';
 
 function dmEl(id) { return document.getElementById(id); }
 function dmTs(iso) { return iso ? new Date(iso).getTime() : 0; }
@@ -2992,6 +2994,8 @@ async function openChat(userId) {
     dmView = 'chat';
     liftrBackPush('dm-chat', renderDmList);
     dmRenderKey = '';
+    dmRx = {};
+    dmRxClosePicker();
     dmLastRaw = [];
     dmHiddenAt = 0;
     dmReadAt = 0;
@@ -3244,9 +3248,9 @@ async function dmSendVoice(blob, secs, peerId) {
 
 function dmVoiceBubble(m, me) {
     const secs = Number(m.voice_secs) || 0;
-    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-secs="${secs}">
+    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-mid="${escapeHtml(m.id)}" data-secs="${secs}">
         <div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoice('${escapeHtml(m.id)}','${escapeHtml(m.voice_path)}',${secs})">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
-        <small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+        <small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
 }
 
 function dmSyncPlayerUI() {
@@ -3356,7 +3360,9 @@ async function refreshChat(first) {
         if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
         dmLastRaw = data || [];
         const msgs = dmLastRaw.filter(m => dmTs(m.created_at) > dmHiddenAt).reverse();
-        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+        await dmLoadReactions(msgs);
+        if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
+        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '') + ':' + dmRxSig;
         const box = dmEl('dm-msgs');
         if (box && key !== dmRenderKey) {
             const nearBottom = first || (box.scrollHeight - box.scrollTop - box.clientHeight < 90);
@@ -3368,9 +3374,10 @@ async function refreshChat(first) {
                 const day = dmDayLabel(m.created_at);
                 if (day !== lastDay) { html += `<div class="dm-day">${escapeHtml(day)}</div>`; lastDay = day; }
                 html += m.voice_path ? dmVoiceBubble(m, me)
-                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}" data-mid="${escapeHtml(m.id)}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
             });
             box.innerHTML = html;
+            dmRxBind(box);
             dmSyncPlayerUI();
             if (nearBottom) box.scrollTop = box.scrollHeight;
         }
@@ -3908,3 +3915,195 @@ window.addEventListener('popstate', function () {
         try { history.pushState({ liftrLayer: true }, ''); liftrBackSentinel = true; } catch (e) {}
     }
 });
+
+// ==========================================
+// ريأكشنات على رسايل الشات (اضغط مطوّلاً على الرسالة، أو كليك يمين / دبل كليك على الكمبيوتر)
+// ==========================================
+const DM_RX_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '🙏'];
+const DM_RX_ALL = [
+    ['😀', '😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😛😜🤪😎🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🤗🤔🤭🤫🙄😬😴🤤😷🤒🤕🤢🤮🤧😵🤠🥴😈💀☠️🤡👻👽🤖💩'],
+    ['👍', '👍👎👌✌️🤞🤟🤘🤙👈👉👆👇☝️✋🤚🖐️👋🤝🙏👏🙌👐🤲💪🦾✍️💅🫶🫡🫰'],
+    ['❤️', '❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝💯💢💥💫💦💨🔥✨⭐🌟🎉🎊🎁🏆🥇🥈🥉🏅🎯'],
+    ['🏋️', '🏋️🤸🏃🚴🏊🥊🥋⚽🏀🏈🎾🏐🍗🥩🥚🍌🍎🥤💊🩸⏱️📈📉🚀👑💎🦁🐺🦅🐻🐯'],
+    ['🌍', '🌍🌙☀️⛅🌧️⚡❄️🌈🍕🍔🍟🌭🍿🍩🍫☕🍵🎵🎶🎮📱💻📸🎬🚗✈️🏠💰🔔✅❌⚠️❓❗']
+];
+const DM_RX_ALL_PARSED = DM_RX_ALL.map(c => {
+    let list;
+    try { list = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(c[1]), x => x.segment); }
+    catch (e) { list = Array.from(c[1]); }
+    return [c[0], list];
+});
+let dmRxTimer = null;
+let dmRxPickMid = null;
+
+async function dmLoadReactions(msgs) {
+    try {
+        const ids = msgs.map(m => m.id);
+        if (!ids.length) { dmRx = {}; dmRxSig = ''; return; }
+        const chunks = [];
+        for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80));
+        const results = await Promise.all(chunks.map(c =>
+            supabaseClient.from('message_reactions').select('message_id,user_id,emoji').in('message_id', c)));
+        const map = {};
+        const sig = [];
+        for (const r of results) {
+            if (r.error) return; // الجدول لسه ما اتعملش أو في مشكلة: سيب اللي معروض زي ما هو
+            (r.data || []).forEach(x => {
+                (map[x.message_id] = map[x.message_id] || []).push({ user_id: x.user_id, emoji: x.emoji });
+                sig.push(x.message_id + x.user_id + x.emoji);
+            });
+        }
+        dmRx = map;
+        dmRxSig = sig.sort().join('|');
+    } catch (e) { /* تجاهل */ }
+}
+
+function dmRxChips(mid) {
+    const list = dmRx[mid];
+    if (!list || !list.length) return '';
+    const me = currentUser && currentUser.id;
+    const groups = {};
+    list.forEach(r => {
+        const g = groups[r.emoji] || (groups[r.emoji] = { n: 0, mine: false });
+        g.n++;
+        if (r.user_id === me) g.mine = true;
+    });
+    return '<div class="dm-rx">' + Object.keys(groups).map(e =>
+        `<button type="button" class="dm-rx-c${groups[e].mine ? ' mine' : ''}" data-rx="${escapeHtml(e)}">${escapeHtml(e)}${groups[e].n > 1 ? '<b>' + groups[e].n + '</b>' : ''}</button>`
+    ).join('') + '</div>';
+}
+
+function dmRxClosePicker() {
+    const p = document.getElementById('dm-rx-pick');
+    if (p) p.remove();
+    dmRxPickMid = null;
+}
+
+function dmRxOpenPicker(bubble) {
+    if (!bubble || !bubble.dataset.mid) return;
+    const mid = bubble.dataset.mid;
+    if (dmRxPickMid === mid && document.getElementById('dm-rx-pick')) return;
+    dmRxClosePicker();
+    dmRxPickMid = mid;
+    const mine = (dmRx[mid] || []).find(r => r.user_id === currentUser.id);
+    const p = document.createElement('div');
+    p.id = 'dm-rx-pick';
+    p.className = 'dm-rx-pick';
+    p.innerHTML = DM_RX_EMOJIS.map(e =>
+        `<button type="button" class="${mine && mine.emoji === e ? 'on' : ''}" data-e="${e}">${e}</button>`).join('') +
+        '<button type="button" class="more" data-more="1" aria-label="المزيد">+</button>';
+    p.addEventListener('click', ev => {
+        if (ev.target.closest('button[data-more]')) { dmRxShowAll(p, bubble); return; }
+        const b = ev.target.closest('button[data-e]');
+        if (!b) return;
+        const m = dmRxPickMid;
+        dmRxClosePicker();
+        dmRxToggle(m, b.dataset.e);
+    });
+    document.body.appendChild(p);
+    const r = bubble.getBoundingClientRect();
+    const w = p.offsetWidth, h = p.offsetHeight;
+    let top = r.top - h - 6;
+    if (top < 8) top = Math.min(r.bottom + 6, window.innerHeight - h - 8);
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    p.style.top = top + 'px';
+    p.style.left = left + 'px';
+}
+
+function dmRxShowAll(p, bubble) {
+    p.classList.add('full');
+    p.innerHTML = '<div class="dm-rx-tabs">' + DM_RX_ALL_PARSED.map((c, i) =>
+        `<button type="button" data-tab="${i}" class="${i === 0 ? 'on' : ''}">${c[0]}</button>`).join('') +
+        '</div><div class="dm-rx-grid"></div>';
+    const grid = p.querySelector('.dm-rx-grid');
+    const fill = i => {
+        grid.innerHTML = DM_RX_ALL_PARSED[i][1].map(e => `<button type="button" data-e="${e}">${e}</button>`).join('');
+        grid.scrollTop = 0;
+        p.querySelectorAll('.dm-rx-tabs button').forEach(b => b.classList.toggle('on', Number(b.dataset.tab) === i));
+    };
+    fill(0);
+    p.onclick = ev => {
+        const t = ev.target.closest('button[data-tab]');
+        if (t) { fill(Number(t.dataset.tab)); return; }
+        const b = ev.target.closest('button[data-e]');
+        if (!b) return;
+        const m = dmRxPickMid;
+        dmRxClosePicker();
+        dmRxToggle(m, b.dataset.e);
+    };
+    const r = bubble.getBoundingClientRect();
+    const w = p.offsetWidth, h = p.offsetHeight;
+    let top = r.top - h - 6;
+    if (top < 8) top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8));
+    let left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    p.style.top = top + 'px';
+    p.style.left = left + 'px';
+}
+
+async function dmRxToggle(mid, emoji) {
+    if (!mid || !currentUser) return;
+    const me = currentUser.id;
+    const list = dmRx[mid] || [];
+    const mine = list.find(r => r.user_id === me);
+    // تحديث فوري على الشاشة
+    if (mine && mine.emoji === emoji) dmRx[mid] = list.filter(r => r.user_id !== me);
+    else dmRx[mid] = list.filter(r => r.user_id !== me).concat([{ user_id: me, emoji }]);
+    dmRxSig += '~';
+    dmRenderKey = '';
+    try {
+        let res;
+        if (mine && mine.emoji === emoji) {
+            res = await supabaseClient.from('message_reactions').delete().eq('message_id', mid).eq('user_id', me);
+        } else {
+            res = await supabaseClient.from('message_reactions').upsert(
+                { message_id: mid, user_id: me, emoji }, { onConflict: 'message_id,user_id' });
+        }
+        if (res.error) throw res.error;
+    } catch (err) {
+        console.error('Reaction Error:', err);
+        showToast('الريأكشن ماتحفظش، جرب تاني', 'error');
+    }
+    dmRenderKey = '';
+    refreshChat(false);
+}
+
+function dmRxBind(box) {
+    if (box.dataset.rxBound) return;
+    box.dataset.rxBound = '1';
+    let sx = 0, sy = 0, fired = false;
+    const clear = () => { if (dmRxTimer) clearTimeout(dmRxTimer); dmRxTimer = null; };
+    box.addEventListener('pointerdown', ev => {
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (!b || ev.target.closest('.vp') || ev.target.closest('.dm-rx-c') || ev.button > 0) return;
+        sx = ev.clientX; sy = ev.clientY; fired = false;
+        clear();
+        dmRxTimer = setTimeout(() => { fired = true; dmRxOpenPicker(b); }, 420);
+    });
+    box.addEventListener('pointermove', ev => {
+        if (dmRxTimer && (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10)) clear();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => box.addEventListener(t, clear));
+    box.addEventListener('scroll', () => { clear(); dmRxClosePicker(); }, { passive: true });
+    box.addEventListener('contextmenu', ev => {
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (!b) return;
+        ev.preventDefault();
+        clear();
+        dmRxOpenPicker(b);
+    });
+    box.addEventListener('dblclick', ev => {
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (b && !ev.target.closest('.vp') && !ev.target.closest('.dm-rx-c')) dmRxOpenPicker(b);
+    });
+    box.addEventListener('click', ev => {
+        const c = ev.target.closest('.dm-rx-c');
+        if (!c) return;
+        const b = c.closest('.dm-b[data-mid]');
+        if (b) dmRxToggle(b.dataset.mid, c.dataset.rx);
+    });
+}
+
+document.addEventListener('pointerdown', ev => {
+    if (dmRxPickMid && !ev.target.closest('#dm-rx-pick')) dmRxClosePicker();
+}, true);
