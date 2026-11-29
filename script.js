@@ -2819,6 +2819,10 @@ let dmSearchTimer = null;
 let dmBusy = false;
 let dmRx = {};
 let dmRxSig = '';
+// حذف الرسايل زي واتساب: مدة "حذف للجميع" بالساعات. لو غيّرت الرقم ده، غيّر كمان '48 hours' في ملف الـ SQL.
+const DM_DELETE_WINDOW_H = 48;
+let dmHiddenIds = {};   // رسايل متحذوفة "لدي" (مفتاحها message_id كنص)
+let dmDelCols = true;   // هل عمود deleted_for_everyone_at موجود؟ (false لو الـ SQL لسه ما اتشغلش)
 
 function dmEl(id) { return document.getElementById(id); }
 function dmTs(iso) { return iso ? new Date(iso).getTime() : 0; }
@@ -2871,6 +2875,8 @@ function closeMessages() {
     dmPeer = null;
     const menu = dmEl('dm-menu');
     if (menu) menu.classList.add('hidden');
+    dmDelCloseSheet();
+    dmSelReset();
     liftrBackPop('dm-chat');
     liftrBackPop('dm-screen');
 }
@@ -2892,6 +2898,7 @@ function renderDmList() {
     dmCancelRecording();
     dmStopPlayer();
     dmView = 'list';
+    dmSelReset();
     liftrBackPop('dm-chat');
     dmPeer = null;
     stopDmChatPoll();
@@ -2907,14 +2914,28 @@ function renderDmList() {
 function dmRow(p, last, unread, meId, isBlocked) {
     const name = p.full_name || 'عضو';
     const mine = last && last.sender_id === meId;
+    const lastTxt = last
+        ? (last.deleted_for_everyone_at
+            ? (mine ? '🚫 انت حذفت الرسالة دي' : '🚫 تم حذف هذه الرسالة')
+            : (last.voice_path ? '🎤 رسالة صوتية' : escapeHtml(last.body)))
+        : '';
     return `
         <button type="button" class="dm-row${unread ? ' unread' : ''}${isBlocked ? ' blocked' : ''}" onclick="openChat('${escapeHtml(p.id)}')">
             <div class="dm-av">${avatarInner(p.avatar_url, name)}</div>
             <div class="dm-t">
                 <div class="dm-n"><span>${escapeHtml(name)}${vBadge(p)}</span>${last ? `<small>${escapeHtml(dmShort(last.created_at))}</small>` : ''}</div>
-                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + (last.voice_path ? '🎤 رسالة صوتية' : escapeHtml(last.body)) : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
+                <div class="dm-m"><span>${last ? (last.deleted_for_everyone_at ? '' : (mine ? 'انت: ' : '')) + lastTxt : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
             </div>
         </button>`;
+}
+
+function dmMsgCols() {
+    return 'id,sender_id,recipient_id,body,created_at,voice_path,voice_secs' + (dmDelCols ? ',deleted_for_everyone_at' : '');
+}
+
+function dmStoreHidden(rows) {
+    dmHiddenIds = {};
+    (rows || []).forEach(h => { dmHiddenIds[String(h.message_id)] = true; });
 }
 
 async function loadDmList() {
@@ -2922,13 +2943,18 @@ async function loadDmList() {
     if (!box) return;
     const me = currentUser.id;
     try {
-        const [msgRes, stRes, blkRes] = await Promise.all([
-            supabaseClient.from('dm_messages').select('id,sender_id,recipient_id,body,created_at,voice_path,voice_secs')
+        const [msgRes, stRes, blkRes, hidRes] = await Promise.all([
+            supabaseClient.from('dm_messages').select(dmMsgCols())
                 .order('created_at', { ascending: false }).limit(300),
             supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me),
-            supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me)
+            supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me),
+            supabaseClient.from('dm_hidden_messages').select('message_id').eq('user_id', me).limit(2000)
         ]);
-        if (msgRes.error) throw msgRes.error;
+        if (msgRes.error) {
+            if (dmDelCols && String(msgRes.error.message || '').indexOf('deleted_for_everyone_at') !== -1) { dmDelCols = false; return loadDmList(); }
+            throw msgRes.error;
+        }
+        if (!hidRes.error) dmStoreHidden(hidRes.data); // لو الجدول لسه ما اتعملش (الـ SQL ما اتشغلش) بنكمل من غيره
         if (dmView !== 'list') return;
         const st = {};
         (stRes.data || []).forEach(s => { st[s.other_id] = s; });
@@ -2936,6 +2962,7 @@ async function loadDmList() {
         const convos = {};
         const order = [];
         (msgRes.data || []).forEach(m => {
+            if (dmHiddenIds[String(m.id)]) return; // متحذوفة "لدي"
             const other = m.sender_id === me ? m.recipient_id : m.sender_id;
             const s = st[other];
             if (s && s.hidden_at && dmTs(m.created_at) <= dmTs(s.hidden_at)) return;
@@ -2995,6 +3022,7 @@ async function openChat(userId) {
     liftrBackPush('dm-chat', renderDmList);
     dmRenderKey = '';
     dmRx = {};
+    dmSelReset();
     dmRxClosePicker();
     dmLastRaw = [];
     dmHiddenAt = 0;
@@ -3003,11 +3031,13 @@ async function openChat(userId) {
     const body = dmEl('dm-body');
     body.innerHTML = '<div class="search-note">بيحمّل...</div>';
     try {
-        const [pRes, stRes, status] = await Promise.all([
+        const [pRes, stRes, status, hidRes] = await Promise.all([
             supabaseClient.from('profiles').select('id,full_name,avatar_url,is_verified,gym_name').eq('id', userId).maybeSingle(),
             supabaseClient.from('dm_state').select('read_at,hidden_at').eq('user_id', currentUser.id).eq('other_id', userId).maybeSingle(),
-            supabaseClient.rpc('dm_chat_status', { p_other: userId })
+            supabaseClient.rpc('dm_chat_status', { p_other: userId }),
+            supabaseClient.from('dm_hidden_messages').select('message_id').eq('user_id', currentUser.id).limit(2000)
         ]);
+        if (!hidRes.error) dmStoreHidden(hidRes.data);
         if (pRes.error) throw pRes.error;
         if (!pRes.data) throw new Error('اللاعب مش موجود');
         if (dmView !== 'chat') return;
@@ -3027,6 +3057,11 @@ async function openChat(userId) {
                     <button type="button" class="r" onclick="openDmReport()">إبلاغ عن اللاعب</button>
                     <button type="button" class="r" onclick="dmDeleteConversation()">مسح المحادثة</button>
                 </div>
+            </div>
+            <div id="dm-selbar" class="dm-head dm-selbar hidden">
+                <button type="button" class="dm-icon-btn" aria-label="إلغاء التحديد" onclick="dmSelReset()">${DM_ICO.close}</button>
+                <span id="dm-sel-n" class="dm-sel-n">0</span>
+                <button type="button" class="dm-icon-btn dm-sel-del" aria-label="حذف" onclick="dmAskDelete()">${DM_ICO.trashBig}</button>
             </div>
             <div id="dm-msgs" class="dm-msgs"></div>
             <div id="dm-composer" class="dm-composer"></div>`;
@@ -3049,6 +3084,8 @@ const DM_ICO = {
     mic: '<svg class="ic-mic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     send: '<svg class="ic-send" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>',
     trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    close: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    trashBig: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
     lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     up: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
     chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>'
@@ -3353,16 +3390,20 @@ async function refreshChat(first) {
     const peer = dmPeer.id;
     try {
         const { data, error } = await supabaseClient.from('dm_messages')
-            .select('id,sender_id,recipient_id,body,created_at,voice_path,voice_secs')
+            .select(dmMsgCols())
             .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
             .order('created_at', { ascending: false }).limit(200);
-        if (error) throw error;
+        if (error) {
+            if (dmDelCols && String(error.message || '').indexOf('deleted_for_everyone_at') !== -1) { dmDelCols = false; return refreshChat(first); }
+            throw error;
+        }
         if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
         dmLastRaw = data || [];
-        const msgs = dmLastRaw.filter(m => dmTs(m.created_at) > dmHiddenAt).reverse();
+        const msgs = dmLastRaw.filter(m => dmTs(m.created_at) > dmHiddenAt && !dmHiddenIds[String(m.id)]).reverse();
         await dmLoadReactions(msgs);
         if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
-        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '') + ':' + dmRxSig;
+        const delSig = msgs.map(m => (m.deleted_for_everyone_at ? '1' : '0')).join('');
+        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '') + ':' + dmRxSig + ':' + delSig + ':' + Object.keys(dmHiddenIds).length;
         const box = dmEl('dm-msgs');
         if (box && key !== dmRenderKey) {
             const nearBottom = first || (box.scrollHeight - box.scrollTop - box.clientHeight < 90);
@@ -3373,6 +3414,11 @@ async function refreshChat(first) {
             msgs.forEach(m => {
                 const day = dmDayLabel(m.created_at);
                 if (day !== lastDay) { html += `<div class="dm-day">${escapeHtml(day)}</div>`; lastDay = day; }
+                if (m.deleted_for_everyone_at) {
+                    const mineDel = m.sender_id === me;
+                    html += `<div class="dm-b del ${mineDel ? 'me' : 'th'}"><span class="dm-del-t">${mineDel ? '🚫 انت حذفت الرسالة دي' : '🚫 تم حذف هذه الرسالة'}</span><small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+                    return;
+                }
                 html += m.voice_path ? dmVoiceBubble(m, me)
                     : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}" data-mid="${escapeHtml(m.id)}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
             });
@@ -3381,6 +3427,7 @@ async function refreshChat(first) {
             dmSyncPlayerUI();
             if (nearBottom) box.scrollTop = box.scrollHeight;
         }
+        dmSelApply(msgs);
         const latestIn = msgs.filter(m => m.recipient_id === me).reduce((a, m) => Math.max(a, dmTs(m.created_at)), 0);
         if (latestIn > dmReadAt) {
             const { error: e2 } = await supabaseClient.from('dm_state').upsert(
@@ -4043,6 +4090,7 @@ function dmRxShowAll(p, bubble) {
 
 async function dmRxToggle(mid, emoji) {
     if (!mid || !currentUser) return;
+    dmSelReset();
     const me = currentUser.id;
     const list = dmRx[mid] || [];
     const mine = list.find(r => r.user_id === me);
@@ -4071,14 +4119,18 @@ async function dmRxToggle(mid, emoji) {
 function dmRxBind(box) {
     if (box.dataset.rxBound) return;
     box.dataset.rxBound = '1';
-    let sx = 0, sy = 0, fired = false;
+    let sx = 0, sy = 0, fired = false, lastLong = 0;
     const clear = () => { if (dmRxTimer) clearTimeout(dmRxTimer); dmRxTimer = null; };
+    // ضغطة مطولة: أول مرة تدخل وضع التحديد (مع الريأكشنات فوق الرسالة)، وبعد كده بتحدد/تلغي الرسالة
+    const longAct = b => { lastLong = Date.now(); dmSelLong(b); };
     box.addEventListener('pointerdown', ev => {
+        fired = false;
         const b = ev.target.closest('.dm-b[data-mid]');
-        if (!b || ev.target.closest('.vp') || ev.target.closest('.dm-rx-c') || ev.button > 0) return;
-        sx = ev.clientX; sy = ev.clientY; fired = false;
+        if (!b || ev.target.closest('.dm-rx-c') || ev.button > 0) return;
+        if (ev.target.closest('.vp') && !dmSelCount()) return;
+        sx = ev.clientX; sy = ev.clientY;
         clear();
-        dmRxTimer = setTimeout(() => { fired = true; dmRxOpenPicker(b); }, 420);
+        dmRxTimer = setTimeout(() => { dmRxTimer = null; fired = true; longAct(b); }, 420);
     });
     box.addEventListener('pointermove', ev => {
         if (dmRxTimer && (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10)) clear();
@@ -4090,12 +4142,23 @@ function dmRxBind(box) {
         if (!b) return;
         ev.preventDefault();
         clear();
-        dmRxOpenPicker(b);
+        if (Date.now() - lastLong < 1000) return; // نفس الضغطة المطولة (أندرويد بيبعت contextmenu كمان)
+        longAct(b);
     });
     box.addEventListener('dblclick', ev => {
         const b = ev.target.closest('.dm-b[data-mid]');
-        if (b && !ev.target.closest('.vp') && !ev.target.closest('.dm-rx-c')) dmRxOpenPicker(b);
+        if (b && !dmSelCount() && !ev.target.closest('.vp') && !ev.target.closest('.dm-rx-c')) longAct(b);
     });
+    // في وضع التحديد: الضغطة العادية على أي رسالة بتحددها/تلغي تحديدها (حتى الصوتيات والريأكشنات)
+    box.addEventListener('click', ev => {
+        if (fired) { fired = false; ev.stopPropagation(); ev.preventDefault(); return; }
+        if (!dmSelCount()) return;
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (!b) return;
+        ev.stopPropagation();
+        ev.preventDefault();
+        dmSelToggle(b.dataset.mid);
+    }, true);
     box.addEventListener('click', ev => {
         const c = ev.target.closest('.dm-rx-c');
         if (!c) return;
@@ -4104,6 +4167,157 @@ function dmRxBind(box) {
     });
 }
 
+// ==========================================
+// وضع التحديد زي واتساب: ضغطة مطولة تحدد الرسالة، والشريط اللي فوق بيتحول لشريط تحديد (إغلاق + العدد + سلة)
+// ==========================================
+let dmSel = {};
+
+function dmSelCount() { return Object.keys(dmSel).length; }
+
+function dmSelUI() {
+    const n = dmSelCount();
+    const body = dmEl('dm-body');
+    const bar = dmEl('dm-selbar');
+    if (n === 0) {
+        if (body) body.classList.remove('selecting');
+        if (bar) bar.classList.add('hidden');
+        document.querySelectorAll('#dm-msgs .dm-b.sel').forEach(x => x.classList.remove('sel'));
+        return;
+    }
+    if (body) body.classList.add('selecting');
+    if (bar) bar.classList.remove('hidden');
+    const t = dmEl('dm-sel-n');
+    if (t) t.textContent = String(n);
+    document.querySelectorAll('#dm-msgs .dm-b[data-mid]').forEach(x => x.classList.toggle('sel', !!dmSel[x.dataset.mid]));
+}
+
+// خروج من وضع التحديد (من X أو زرار الرجوع أو لما نقفل الشات)
+function dmSelReset() {
+    const had = dmSelCount() > 0;
+    dmSel = {};
+    dmRxClosePicker();
+    dmSelUI();
+    liftrBackPop('dm-sel');
+    return had;
+}
+
+function dmSelToggle(mid) {
+    const k = String(mid);
+    if (dmSel[k]) delete dmSel[k]; else dmSel[k] = true;
+    if (dmSelCount() === 0) { dmSelReset(); return; }
+    if (dmSelCount() > 1) dmRxClosePicker();
+    dmSelUI();
+}
+
+function dmSelLong(b) {
+    if (!b || !b.dataset.mid) return;
+    if (dmSelCount()) { dmSelToggle(b.dataset.mid); return; }
+    dmSel[String(b.dataset.mid)] = true;
+    liftrBackPush('dm-sel', dmSelReset);
+    dmSelUI();
+    dmRxOpenPicker(b); // الريأكشنات السريعة فوق الرسالة (رسالة واحدة بس)
+}
+
+// بعد كل تحديث للشات: نشيل من التحديد أي رسالة اتحذفت، ونرجّع شكل التحديد
+function dmSelApply(msgs) {
+    if (!dmSelCount()) return;
+    const live = {};
+    msgs.forEach(m => { if (!m.deleted_for_everyone_at) live[String(m.id)] = true; });
+    Object.keys(dmSel).forEach(k => { if (!live[k]) delete dmSel[k]; });
+    if (dmSelCount() === 0) dmSelReset(); else dmSelUI();
+}
+
 document.addEventListener('pointerdown', ev => {
     if (dmRxPickMid && !ev.target.closest('#dm-rx-pick')) dmRxClosePicker();
 }, true);
+
+// ==========================================
+// حذف الرسايل زي واتساب (حذف لدي / حذف للجميع خلال مدة محددة)
+// ==========================================
+function dmDelCloseSheet() {
+    const w = document.getElementById('dm-del-wrap');
+    if (w) w.remove();
+}
+
+function dmAskDelete() {
+    if (!currentUser) return;
+    const msgs = Object.keys(dmSel)
+        .map(k => (dmLastRaw || []).find(x => String(x.id) === k))
+        .filter(x => x && !x.deleted_for_everyone_at);
+    if (!msgs.length) { dmSelReset(); return; }
+    dmDelCloseSheet();
+    const winMs = DM_DELETE_WINDOW_H * 3600 * 1000;
+    // "حذف للجميع" بس لو كل المحدد رسايلك وفي المدة المسموحة
+    const within = msgs.every(x => x.sender_id === currentUser.id && (Date.now() - dmTs(x.created_at)) <= winMs);
+    const wrap = document.createElement('div');
+    wrap.id = 'dm-del-wrap';
+    wrap.className = 'dm-del-wrap';
+    wrap.innerHTML = `<div class="dm-del-sheet" role="dialog" aria-label="حذف الرسالة">
+        <div class="dm-del-title">${msgs.length > 1 ? 'تحذف ' + msgs.length + ' رسايل؟' : 'تحذف الرسالة؟'}</div>
+        ${within ? '<button type="button" class="r" data-a="all">حذف للجميع</button>' : ''}
+        <button type="button" data-a="me">حذف لدي</button>
+        <button type="button" class="c" data-a="x">إلغاء</button>
+    </div>`;
+    wrap.addEventListener('click', ev => {
+        if (ev.target === wrap) { dmDelCloseSheet(); return; }
+        const b = ev.target.closest('button[data-a]');
+        if (!b) return;
+        const a = b.dataset.a;
+        dmDelCloseSheet();
+        if (a === 'all') { dmSelReset(); dmDeleteForEveryone(msgs); }
+        else if (a === 'me') { dmSelReset(); dmDeleteForMe(msgs); }
+    });
+    document.body.appendChild(wrap);
+}
+
+async function dmDeleteForMe(msgs) {
+    if (!currentUser || !msgs || !msgs.length) return;
+    const ids = msgs.map(x => x.id);
+    ids.forEach(i => { dmHiddenIds[String(i)] = true; });
+    dmRenderKey = '';
+    try {
+        const { error } = await supabaseClient.from('dm_hidden_messages').upsert(
+            ids.map(i => ({ message_id: i, user_id: currentUser.id })), { onConflict: 'message_id,user_id' });
+        if (error) throw error;
+        showToast(ids.length > 1 ? 'اتحذفت الرسايل عندك' : 'اتحذفت الرسالة عندك', 'info');
+    } catch (err) {
+        console.error('Delete For Me Error:', err);
+        ids.forEach(i => { delete dmHiddenIds[String(i)]; });
+        dmRenderKey = '';
+        const m = String((err && err.message) || '');
+        if (m.indexOf('dm_hidden_messages') !== -1) showToast('الحذف محتاج تشغّل ملف الـ SQL الجديد الأول', 'error');
+        else showToast('مش قادر أحذف، جرب تاني', 'error');
+    }
+    refreshChat(false);
+}
+
+async function dmDeleteForEveryone(msgs) {
+    if (!currentUser || !msgs || !msgs.length) return;
+    const mineOnly = msgs.filter(x => x.sender_id === currentUser.id);
+    let okCount = 0;
+    let firstErr = '';
+    const files = [];
+    for (const msg of mineOnly) {
+        try {
+            const { error } = await supabaseClient.rpc('dm_delete_for_everyone', { p_message_id: msg.id });
+            if (error) throw error;
+            okCount++;
+            if (msg.voice_path) files.push(msg.voice_path);
+        } catch (err) {
+            console.error('Delete For All Error:', err);
+            if (!firstErr) firstErr = String((err && err.message) || 'err');
+        }
+    }
+    if (files.length) {
+        // مسح الملفات الصوتية من التخزين (لو المسح فشل الملف بيفضل يتيم في التخزين من غير ما يظهر لأي حد)
+        try { await supabaseClient.storage.from('dm-voice').remove(files); } catch (e) { /* تجاهل */ }
+    }
+    if (!firstErr) {
+        showToast(okCount > 1 ? 'اتحذفت الرسايل للجميع' : 'اتحذفت الرسالة للجميع', 'info');
+    } else if (firstErr.indexOf('dm_delete_for_everyone') !== -1) showToast('الحذف للجميع محتاج تشغّل ملف الـ SQL الجديد الأول', 'error');
+    else if (firstErr.indexOf('window_expired') !== -1) showToast('عدّى وقت الحذف للجميع. تقدر تحذفها ليك بس', 'error');
+    else if (firstErr.indexOf('only_sender') !== -1) showToast('تقدر تحذف للجميع رسايلك انت بس', 'error');
+    else showToast('مش قادر أحذف الرسالة، جرب تاني', 'error');
+    dmRenderKey = '';
+    refreshChat(false);
+}
