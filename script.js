@@ -381,6 +381,18 @@ async function handleLogout() {
 // ==========================================
 function switchTab(navId, tabId) {
     const tabs = ['tab-leaderboard', 'tab-feed', 'tab-record', 'tab-challenges', 'tab-profile', 'tab-admin'];
+    // اتجاه الانتقال حسب ترتيب الشريط السفلي
+    let prevId = null;
+    tabs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) prevId = id;
+    });
+    const prevIdx = tabs.indexOf(prevId);
+    const nextIdx = tabs.indexOf(tabId);
+    tabs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('slide-from-left', 'slide-from-right');
+    });
     tabs.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
@@ -390,7 +402,12 @@ function switchTab(navId, tabId) {
 
     if (tabId === 'tab-record' && prStep === 5) resetPrWizard();
     const targetTab = document.getElementById(tabId);
-    if (targetTab) targetTab.classList.remove('hidden');
+    if (targetTab) {
+        targetTab.classList.remove('hidden');
+        if (prevId && prevId !== tabId && prevIdx !== -1 && nextIdx !== -1 && tabId !== 'tab-admin' && prevId !== 'tab-admin') {
+            targetTab.classList.add(nextIdx > prevIdx ? 'slide-from-left' : 'slide-from-right');
+        }
+    }
 
     const targetNav = document.getElementById(navId);
     if (targetNav) targetNav.classList.add('active');
@@ -3730,3 +3747,76 @@ async function markReportDone(id) {
         showToast('مش قادر أحفظ: ' + err.message, 'error');
     }
 }
+
+// ==========================================
+// التنقل بالسحب (Swipe) بين تابات الشريط السفلي
+// ==========================================
+(function initSwipeTabs() {
+    const order = [
+        ['nav-rank', 'tab-leaderboard'],
+        ['nav-feed', 'tab-feed'],
+        ['nav-challenges', 'tab-challenges'],
+        ['nav-profile', 'tab-profile']
+    ];
+    const MIN_DIST = 70;      // أقل مسافة أفقية بالبكسل
+    const MAX_ANGLE_RATIO = 0.6; // الحركة الرأسية لازم تبقى أقل من 60% من الأفقية
+    let sx = 0, sy = 0, st = 0, tracking = false;
+
+    function currentIndex() {
+        for (let i = 0; i < order.length; i++) {
+            const el = document.getElementById(order[i][1]);
+            if (el && !el.classList.contains('hidden')) return i;
+        }
+        return -1;
+    }
+
+    function inHorizontalScroller(node) {
+        while (node && node !== document.body && node.nodeType === 1) {
+            if (node.scrollWidth > node.clientWidth + 2) {
+                const ox = getComputedStyle(node).overflowX;
+                if (ox === 'auto' || ox === 'scroll') return true;
+            }
+            node = node.parentElement;
+        }
+        return false;
+    }
+
+    function blocked(target) {
+        if (!target || !target.closest) return true;
+        if (target.closest('input, textarea, select, video, audio, canvas, button.nav-fab-btn, .app-navbar, [contenteditable="true"]')) return true;
+        if (document.querySelector('.modal-overlay:not(.hidden)')) return true;
+        if (inHorizontalScroller(target)) return true;
+        return false;
+    }
+
+    document.addEventListener('touchstart', function (e) {
+        tracking = false;
+        if (e.touches.length !== 1) return;
+        if (currentIndex() === -1) return;
+        if (blocked(e.target)) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        st = Date.now();
+        tracking = true;
+    }, { passive: true });
+
+    document.addEventListener('touchend', function (e) {
+        if (!tracking) return;
+        tracking = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx;
+        const dy = t.clientY - sy;
+        if (Math.abs(dx) < MIN_DIST) return;
+        if (Math.abs(dy) > Math.abs(dx) * MAX_ANGLE_RATIO) return;
+        if (Date.now() - st > 800) return;
+        const i = currentIndex();
+        if (i === -1) return;
+        // سحب يمين = التاب اللي بعده، سحب شمال = اللي قبله
+        const next = dx > 0 ? i + 1 : i - 1;
+        if (next < 0 || next >= order.length) return;
+        switchTab(order[next][0], order[next][1]);
+        window.scrollTo(0, 0);
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function () { tracking = false; }, { passive: true });
+})();
