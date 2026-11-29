@@ -2343,3 +2343,14 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
     background-color: #0B0C12 !important;
     color: #F2F3F5 !important;
 }
+
+
+/* انتقال سلس بين التابات (transform + opacity فقط) */
+body { overflow-x: clip; }
+.animated-tab.slide-from-left  { animation: tabInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
+.animated-tab.slide-from-right { animation: tabInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
+@keyframes tabInLeft  { from { opacity: 0; transform: translate3d(-28px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes tabInRight { from { opacity: 0; transform: translate3d(28px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+    .animated-tab, .animated-tab.slide-from-left, .animated-tab.slide-from-right { animation: none; }
+}
