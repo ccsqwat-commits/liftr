@@ -2842,6 +2842,171 @@ const DM_DELETE_WINDOW_H = 48;
 let dmHiddenIds = {};   // رسايل متحذوفة "لدي" (مفتاحها message_id كنص)
 let dmDelCols = true;   // هل عمود deleted_for_everyone_at موجود؟ (false لو الـ SQL لسه ما اتشغلش)
 
+// ==========================================
+// الرد على رسالة معينة زي واتساب (اسحب الرسالة، أو حددها واضغط سهم الرد)
+// يحتاج عمود reply_to_id في جدول dm_messages (ملف الـ SQL)
+// ==========================================
+let dmReplyCols = true;  // هل عمود reply_to_id موجود؟ (false لو الـ SQL لسه ما اتشغلش)
+let dmReply = null;      // { id, peer, name, snippet }
+const DM_REPLY_ICO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
+
+function dmSnippet(o) {
+    if (!o) return 'رسالة';
+    if (o.deleted_for_everyone_at) return '🚫 تم حذف هذه الرسالة';
+    if (o.voice_path) return '🎤 رسالة صوتية' + (Number(o.voice_secs) ? ' ' + dmFmtDur(Number(o.voice_secs)) : '');
+    const t = String(o.body || '').replace(/\s+/g, ' ').trim();
+    return t.length > 80 ? t.slice(0, 80) + '…' : t;
+}
+
+function dmReplyName(o) {
+    if (currentUser && o.sender_id === currentUser.id) return 'أنت';
+    return (dmPeer && dmPeer.full_name) || 'اللاعب';
+}
+
+function dmQuoteHtml(m) {
+    if (!dmReplyCols || !m.reply_to_id) return '';
+    const o = (dmLastRaw || []).find(x => String(x.id) === String(m.reply_to_id));
+    if (!o) return '<div class="dm-q old" data-qid="' + escapeHtml(m.reply_to_id) + '"><span>رسالة سابقة</span></div>';
+    const mine = currentUser && o.sender_id === currentUser.id;
+    return '<div class="dm-q' + (mine ? ' mine' : '') + '" data-qid="' + escapeHtml(o.id) + '"><b>' + escapeHtml(dmReplyName(o)) + '</b><span>' + escapeHtml(dmSnippet(o)) + '</span></div>';
+}
+
+function dmReplyRender() {
+    let bar = dmEl('dm-replybar');
+    const comp = dmEl('dm-composer');
+    if (!dmReply || !dmPeer || dmReply.peer !== dmPeer.id || !comp || !dmEl('dm-input')) {
+        if (bar) bar.remove();
+        if (dmReply && (!dmPeer || dmReply.peer !== dmPeer.id)) dmReply = null;
+        return;
+    }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'dm-replybar';
+        bar.className = 'dm-replybar';
+        comp.parentNode.insertBefore(bar, comp);
+    }
+    bar.innerHTML = '<div class="rb-t"><b>' + escapeHtml(dmReply.name) + '</b><span>' + escapeHtml(dmReply.snippet) + '</span></div>' +
+        '<button type="button" class="rb-x" aria-label="إلغاء الرد" onclick="dmReplyCancel()">' + DM_ICO.close + '</button>';
+}
+
+function dmReplyCancel() {
+    dmReply = null;
+    const bar = dmEl('dm-replybar');
+    if (bar) bar.remove();
+}
+
+function dmReplyTo(mid) {
+    if (!dmPeer || !dmEl('dm-input')) return;
+    if (!dmReplyCols) { showToast('الرد لسه محتاج ملف الـ SQL', 'info'); return; }
+    const o = (dmLastRaw || []).find(x => String(x.id) === String(mid));
+    if (!o || o.deleted_for_everyone_at) return;
+    dmReply = { id: o.id, peer: dmPeer.id, name: dmReplyName(o), snippet: dmSnippet(o) };
+    dmReplyRender();
+    const inp = dmEl('dm-input');
+    if (inp) { try { inp.focus(); } catch (e) { /* خلاص */ } }
+}
+
+function dmReplyFromSel() {
+    const k = Object.keys(dmSel)[0];
+    if (dmSelCount() !== 1 || !k) return;
+    dmSelReset();
+    dmReplyTo(k);
+}
+
+// إدخال الرسالة (نص أو صوت) مع الرد لو موجود. لو العمود مش موجود بنبعت من غيره.
+async function dmInsertMsg(payload) {
+    const p = Object.assign({}, payload);
+    if (dmReplyCols && dmReply && dmPeer && dmReply.peer === p.recipient_id) p.reply_to_id = dmReply.id;
+    let res = await supabaseClient.from('dm_messages').insert(p);
+    if (res.error && p.reply_to_id && String(res.error.message || '').indexOf('reply_to_id') !== -1) {
+        dmReplyCols = false;
+        delete p.reply_to_id;
+        res = await supabaseClient.from('dm_messages').insert(p);
+    }
+    if (!res.error) dmReplyCancel();
+    return res;
+}
+
+// السحب + الضغط على الاقتباس
+function dmSwipeBind(box) {
+    if (box.dataset.swBound) return;
+    box.dataset.swBound = '1';
+    const MAXD = 44, TRIG = 34;
+    let b = null, sx = 0, sy = 0, dx = 0, active = false, dead = false, lastSwipe = 0, icon = null;
+    // السحب جوه الشات ما يبدّلش التابات
+    box.addEventListener('touchstart', ev => { if (ev.target.closest && ev.target.closest('.dm-b')) ev.stopPropagation(); }, { passive: true });
+    const reset = animate => {
+        if (b) {
+            const el = b, ic = icon;
+            el.style.transition = animate ? 'transform .18s ease-out' : 'none';
+            el.style.transform = '';
+            setTimeout(() => { el.style.transition = ''; if (ic && ic.parentNode) ic.remove(); }, 200);
+        }
+        b = null; icon = null; active = false; dx = 0;
+    };
+    box.addEventListener('pointerdown', ev => {
+        reset(false);
+        dead = false;
+        if (ev.button > 0 || dmSelCount()) { dead = true; return; }
+        const t = ev.target.closest('.dm-b[data-mid]');
+        if (!t || ev.target.closest('.dm-rx-c') || ev.target.closest('.dm-q')) { dead = true; return; }
+        b = t; sx = ev.clientX; sy = ev.clientY; dx = 0; active = false;
+    });
+    box.addEventListener('pointermove', ev => {
+        if (!b || dead) return;
+        const mx = ev.clientX - sx, my = ev.clientY - sy;
+        if (!active) {
+            if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { dead = true; b = null; return; }
+            if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.5) {
+                active = true;
+                icon = document.createElement('i');
+                icon.className = 'dm-swipe-ic';
+                icon.innerHTML = DM_REPLY_ICO;
+                b.style.transition = 'none';
+                b.style.transform = 'translateX(0.01px)';
+                b.appendChild(icon);
+            } else return;
+        }
+        // البابل بيتحرك ناحية اتجاه السحب، والسهم بيظهر في المساحة اللي اتفتحت
+        dx = Math.max(-MAXD, Math.min(MAXD, mx));
+        b.style.transform = 'translateX(' + dx + 'px)';
+        if (icon) {
+            icon.classList.toggle('l', dx > 0);
+            icon.classList.toggle('r', dx < 0);
+            icon.classList.toggle('go', Math.abs(dx) >= TRIG);
+        }
+    });
+    const end = ev => {
+        if (!b) return;
+        const fire = active && Math.abs(dx) >= TRIG && ev.type === 'pointerup';
+        const mid = b.dataset.mid;
+        if (active) lastSwipe = Date.now();
+        reset(true);
+        if (fire) {
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* خلاص */ }
+            dmReplyTo(mid);
+        }
+    };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    // منع الضغطة اللي بعد السحب (مثلا زرار تشغيل الصوت)
+    box.addEventListener('click', ev => {
+        if (Date.now() - lastSwipe < 350) { ev.stopPropagation(); ev.preventDefault(); }
+    }, true);
+    // ضغطة على الاقتباس: روح للرسالة الأصلية
+    box.addEventListener('click', ev => {
+        const q = ev.target.closest('.dm-q[data-qid]');
+        if (!q || dmSelCount()) return;
+        const target = Array.prototype.find.call(box.querySelectorAll('.dm-b[data-mid]'), x => x.dataset.mid === q.dataset.qid);
+        if (!target) { showToast('الرسالة الأصلية قديمة ومش ظاهرة', 'info'); return; }
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.classList.remove('dm-flash');
+        void target.offsetWidth;
+        target.classList.add('dm-flash');
+        setTimeout(() => target.classList.remove('dm-flash'), 1500);
+    });
+}
+
 function dmEl(id) { return document.getElementById(id); }
 function dmTs(iso) { return iso ? new Date(iso).getTime() : 0; }
 
@@ -2948,7 +3113,7 @@ function dmRow(p, last, unread, meId, isBlocked) {
 }
 
 function dmMsgCols() {
-    return 'id,sender_id,recipient_id,body,created_at,voice_path,voice_secs' + (dmDelCols ? ',deleted_for_everyone_at' : '');
+    return 'id,sender_id,recipient_id,body,created_at,voice_path,voice_secs' + (dmDelCols ? ',deleted_for_everyone_at' : '') + (dmReplyCols ? ',reply_to_id' : '');
 }
 
 function dmStoreHidden(rows) {
@@ -2969,6 +3134,7 @@ async function loadDmList() {
             supabaseClient.from('dm_hidden_messages').select('message_id').eq('user_id', me).limit(2000)
         ]);
         if (msgRes.error) {
+            if (dmReplyCols && String(msgRes.error.message || '').indexOf('reply_to_id') !== -1) { dmReplyCols = false; return loadDmList(); }
             if (dmDelCols && String(msgRes.error.message || '').indexOf('deleted_for_everyone_at') !== -1) { dmDelCols = false; return loadDmList(); }
             throw msgRes.error;
         }
@@ -3079,6 +3245,7 @@ async function openChat(userId) {
             <div id="dm-selbar" class="dm-head dm-selbar hidden">
                 <button type="button" class="dm-icon-btn" aria-label="إلغاء التحديد" onclick="dmSelReset()">${DM_ICO.close}</button>
                 <span id="dm-sel-n" class="dm-sel-n">0</span>
+                <button type="button" id="dm-sel-reply" class="dm-icon-btn hidden" aria-label="رد" onclick="dmReplyFromSel()">${DM_REPLY_ICO}</button>
                 <button type="button" class="dm-icon-btn dm-sel-del" aria-label="حذف" onclick="dmAskDelete()">${DM_ICO.trashBig}</button>
             </div>
             <div id="dm-msgs" class="dm-msgs"></div>
@@ -3277,7 +3444,7 @@ async function dmSendVoice(blob, secs, peerId) {
     try {
         const up = await supabaseClient.storage.from('dm-voice').upload(path, blob, { contentType: blob.type, cacheControl: '3600', upsert: false });
         if (up.error) throw up.error;
-        const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: peerId, body: '', voice_path: path, voice_secs: secs });
+        const { error } = await dmInsertMsg({ recipient_id: peerId, body: '', voice_path: path, voice_secs: secs });
         if (error) {
             try { await supabaseClient.storage.from('dm-voice').remove([path]); } catch (e) { /* خلاص */ }
             throw error;
@@ -3304,7 +3471,7 @@ async function dmSendVoice(blob, secs, peerId) {
 function dmVoiceBubble(m, me) {
     const secs = Number(m.voice_secs) || 0;
     return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-mid="${escapeHtml(m.id)}" data-secs="${secs}" data-path="${escapeHtml(m.voice_path)}">
-        <div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoiceBtn(this)">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
+        ${dmQuoteHtml(m)}<div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoiceBtn(this)">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
         <small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
 }
 
@@ -3420,6 +3587,7 @@ async function refreshChat(first) {
             .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
             .order('created_at', { ascending: false }).limit(200);
         if (error) {
+            if (dmReplyCols && String(error.message || '').indexOf('reply_to_id') !== -1) { dmReplyCols = false; return refreshChat(first); }
             if (dmDelCols && String(error.message || '').indexOf('deleted_for_everyone_at') !== -1) { dmDelCols = false; return refreshChat(first); }
             throw error;
         }
@@ -3446,14 +3614,16 @@ async function refreshChat(first) {
                     return;
                 }
                 html += m.voice_path ? dmVoiceBubble(m, me)
-                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}" data-mid="${escapeHtml(m.id)}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
+                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}" data-mid="${escapeHtml(m.id)}">${dmQuoteHtml(m)}${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
             });
             box.innerHTML = html;
             dmRxBind(box);
+            dmSwipeBind(box);
             dmSyncPlayerUI();
             if (nearBottom) box.scrollTop = box.scrollHeight;
         }
         dmSelApply(msgs);
+        dmReplyRender();
         const latestIn = msgs.filter(m => m.recipient_id === me).reduce((a, m) => Math.max(a, dmTs(m.created_at)), 0);
         if (latestIn > dmReadAt) {
             const { error: e2 } = await supabaseClient.from('dm_state').upsert(
@@ -3477,7 +3647,7 @@ async function sendDm() {
     dmBusy = true;
     if (btn) btn.disabled = true;
     try {
-        const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: dmPeer.id, body: text });
+        const { error } = await dmInsertMsg({ recipient_id: dmPeer.id, body: text });
         if (error) throw error;
         inp.value = '';
         dmInputChanged();
@@ -4204,6 +4374,8 @@ function dmSelCount() { return Object.keys(dmSel).length; }
 
 function dmSelUI() {
     const n = dmSelCount();
+    const rbtn = dmEl('dm-sel-reply');
+    if (rbtn) rbtn.classList.toggle('hidden', n !== 1);
     const body = dmEl('dm-body');
     const bar = dmEl('dm-selbar');
     if (n === 0) {
