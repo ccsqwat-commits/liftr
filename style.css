@@ -2405,3 +2405,27 @@ body { overflow-x: clip; }
 #follow-btn-area { min-height: 46px; }
 #msg-btn-area { min-height: 46px; }
 #follow-btn-area .btn-follow-toggle, #follow-btn-area .btn-primary-block { min-height: 46px; box-sizing: border-box; }
+
+
+/* ===== الرد على رسالة (زي واتساب) ===== */
+.dm-b[data-mid]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.dm-q{display:block;margin:-3px -5px 6px;padding:6px 10px;border-radius:9px;border-inline-start:3px solid var(--accent-red);background:rgba(255,255,255,.06);font-size:12px;line-height:1.45;cursor:pointer;white-space:normal;overflow:hidden}
+.dm-q b{display:block;font-size:11px;font-weight:800;color:var(--accent-red)}
+.dm-q span{display:block;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.dm-b.me .dm-q{background:rgba(0,0,0,.25);border-inline-start-color:#fff}
+.dm-b.me .dm-q b{color:#fff}
+.dm-b.me .dm-q span{color:rgba(255,255,255,.85)}
+.dm-q.old span{font-style:italic}
+.dm-replybar{display:flex;align-items:center;gap:10px;margin:0;padding:8px 12px;background:var(--bg-main);border-top:1px solid var(--border);flex:none}
+.dm-replybar .rb-t{flex:1;min-width:0;padding:7px 11px;border-radius:12px;background:var(--bg-card);border-inline-start:3px solid var(--accent-red)}
+.dm-replybar .rb-t b{display:block;font-size:12px;font-weight:800;color:var(--accent-red)}
+.dm-replybar .rb-t span{display:block;font-size:12px;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-replybar .rb-x{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-sub);padding:0}
+.dm-replybar .rb-x svg{width:20px;height:20px}
+.dm-swipe-ic{position:absolute;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--bg-card-hover,#1C1F2B);color:var(--text-main);display:flex;align-items:center;justify-content:center;opacity:.55;transform:scale(.8);transition:opacity .12s,transform .12s;pointer-events:none}
+.dm-swipe-ic svg{width:18px;height:18px}
+.dm-swipe-ic.l{right:100%;margin-right:8px}
+.dm-swipe-ic.r{left:100%;margin-left:8px}
+.dm-swipe-ic.go{opacity:1;transform:scale(1);background:var(--accent-red);color:#fff}
+.dm-b.dm-flash{animation:dmFlash 1.4s ease-out}
+@keyframes dmFlash{0%,35%{box-shadow:0 0 0 3px rgba(240,32,61,.85)}100%{box-shadow:0 0 0 3px rgba(240,32,61,0)}}
