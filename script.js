@@ -242,11 +242,13 @@ async function handleForgotPassword(e) {
 function openResetModal() {
     const m = document.getElementById('reset-password-modal');
     if (m) m.classList.remove('hidden');
+    liftrBackPush('reset', cancelPasswordReset);
 }
 
 async function cancelPasswordReset() {
     recoveryMode = false;
     document.getElementById('reset-password-modal').classList.add('hidden');
+    liftrBackPop('reset');
     history.replaceState(null, '', appReturnUrl());
     await supabaseClient.auth.signOut();
     showAuth();
@@ -265,6 +267,7 @@ async function saveNewPassword(e) {
         if (error) throw error;
         recoveryMode = false;
         document.getElementById('reset-password-modal').classList.add('hidden');
+        liftrBackPop('reset');
         document.getElementById('reset-new-password').value = '';
         document.getElementById('reset-new-password2').value = '';
         history.replaceState(null, '', appReturnUrl());
@@ -389,6 +392,7 @@ function switchTab(navId, tabId) {
     });
     const prevIdx = tabs.indexOf(prevId);
     const nextIdx = tabs.indexOf(tabId);
+    if (prevId === 'tab-admin' && tabId !== 'tab-admin') liftrBackPop('admin');
     tabs.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('slide-from-left', 'slide-from-right');
@@ -898,10 +902,12 @@ function openAvatarLightbox(src) {
     if (!box || !img || !src) return;
     img.src = src;
     box.classList.remove('hidden');
+    liftrBackPush('lightbox', closeAvatarLightbox);
 }
 function closeAvatarLightbox() {
     const box = document.getElementById('avatar-lightbox');
     if (box) box.classList.add('hidden');
+    liftrBackPop('lightbox');
 }
 document.addEventListener('click', e => {
     const img = e.target && e.target.closest ? e.target.closest('#tab-profile .profile-avatar-lg img, #user-profile-body .profile-avatar-lg img') : null;
@@ -949,10 +955,12 @@ function openEditProfileModal() {
     }
 
     document.getElementById('edit-profile-modal').classList.remove('hidden');
+    liftrBackPush('edit-profile', closeEditProfileModal);
 }
 
 function closeEditProfileModal() {
     document.getElementById('edit-profile-modal').classList.add('hidden');
+    liftrBackPop('edit-profile');
 }
 
 async function saveProfileChanges(e) {
@@ -1965,6 +1973,7 @@ function onAvatarFilePicked(input) {
         const slider = document.getElementById('avatar-zoom');
         if (slider) slider.value = 1;
         document.getElementById('avatar-crop-modal').classList.remove('hidden');
+        liftrBackPush('avatar-crop', closeAvatarCrop);
         drawCrop();
         URL.revokeObjectURL(url);
     };
@@ -2026,6 +2035,7 @@ function setupAvatarCropEvents() {
 
 function closeAvatarCrop() {
     document.getElementById('avatar-crop-modal').classList.add('hidden');
+    liftrBackPop('avatar-crop');
     crop.img = null;
 }
 
@@ -2202,6 +2212,7 @@ async function openUserProfile(userId) {
     const modal = document.getElementById('user-profile-modal');
     const body = document.getElementById('user-profile-body');
     modal.classList.remove('hidden');
+    liftrBackPush('user-profile', closeUserProfile);
     body.innerHTML = '<div class="search-note">بيحمّل...</div>';
 
     try {
@@ -2279,6 +2290,7 @@ async function toggleVerified(userId, value) {
 
 function closeUserProfile() {
     document.getElementById('user-profile-modal').classList.add('hidden');
+    liftrBackPop('user-profile');
     viewedUserId = null;
     loadSuggestions();
 }
@@ -2339,6 +2351,7 @@ async function openFollowList(userId, kind) {
     const isFollowers = kind === 'followers';
     title.innerText = isFollowers ? 'المتابعون' : 'يتابع';
     modal.classList.remove('hidden');
+    liftrBackPush('follow-list', closeFollowList);
     body.innerHTML = '<div class="search-note">بيحمّل...</div>';
 
     try {
@@ -2385,6 +2398,7 @@ async function openFollowList(userId, kind) {
 
 function closeFollowList() {
     document.getElementById('follow-list-modal').classList.add('hidden');
+    liftrBackPop('follow-list');
 }
 
 function openFromFollowList(userId) {
@@ -2462,6 +2476,7 @@ async function openNotifications() {
     const modal = document.getElementById('notif-modal');
     const list = document.getElementById('notif-list');
     modal.classList.remove('hidden');
+    liftrBackPush('notif', closeNotifications);
     list.innerHTML = '<div class="search-note">بيحمّل...</div>';
     try {
         const { requests, reviews, likes } = await fetchNotifications();
@@ -2521,6 +2536,7 @@ async function openNotifications() {
 
 function closeNotifications() {
     document.getElementById('notif-modal').classList.add('hidden');
+    liftrBackPop('notif');
 }
 
 async function respondFollow(followerId, accept) {
@@ -2605,6 +2621,7 @@ function updateAdminUI() {
 
 function openAdminTab() {
     if (userProfile.role !== 'admin') return;
+    liftrBackPush('admin', closeAdminTab);
     switchTab('nav-profile', 'tab-admin');
     loadAdminQueue();
 }
@@ -2697,11 +2714,13 @@ function openFeedback() {
     setFeedbackKind('suggestion');
     updateFeedbackCount();
     document.getElementById('fb-modal').classList.remove('hidden');
+    liftrBackPush('fb', closeFeedback);
     setTimeout(() => { const t = document.getElementById('fb-text'); if (t) t.focus(); }, 50);
 }
 
 function closeFeedback() {
     document.getElementById('fb-modal').classList.add('hidden');
+    liftrBackPop('fb');
 }
 
 function setFeedbackKind(kind) {
@@ -2834,7 +2853,10 @@ function dmChevron() {
 
 function dmShowScreen() {
     const s = dmEl('dm-screen');
-    if (s) s.classList.remove('hidden');
+    if (s) {
+        s.classList.remove('hidden');
+        liftrBackPush('dm-screen', closeMessages);
+    }
 }
 
 function closeMessages() {
@@ -2847,6 +2869,8 @@ function closeMessages() {
     dmPeer = null;
     const menu = dmEl('dm-menu');
     if (menu) menu.classList.add('hidden');
+    liftrBackPop('dm-chat');
+    liftrBackPop('dm-screen');
 }
 
 function toggleMessages() {
@@ -2866,6 +2890,7 @@ function renderDmList() {
     dmCancelRecording();
     dmStopPlayer();
     dmView = 'list';
+    liftrBackPop('dm-chat');
     dmPeer = null;
     stopDmChatPoll();
     const body = dmEl('dm-body');
@@ -2965,6 +2990,7 @@ async function openChat(userId) {
     dmCancelRecording();
     dmStopPlayer();
     dmView = 'chat';
+    liftrBackPush('dm-chat', renderDmList);
     dmRenderKey = '';
     dmLastRaw = [];
     dmHiddenAt = 0;
@@ -3452,10 +3478,12 @@ function openDmReport() {
     dmEl('dm-report-text').value = '';
     dmEl('dm-report-count').innerText = '0 / 300';
     dmEl('dm-report-modal').classList.remove('hidden');
+    liftrBackPush('dm-report', closeDmReport);
 }
 
 function closeDmReport() {
     dmEl('dm-report-modal').classList.add('hidden');
+    liftrBackPop('dm-report');
 }
 
 async function submitDmReport() {
@@ -3582,6 +3610,8 @@ function stopDmBadge() {
 function closeSettings() {
     const s = dmEl('settings-screen');
     if (s) s.classList.add('hidden');
+    liftrBackPop('settings-blocked');
+    liftrBackPop('settings');
 }
 
 function settingsHead(title, backFn) {
@@ -3594,6 +3624,7 @@ async function openSettings() {
     const s = dmEl('settings-screen');
     if (!s) return;
     s.classList.remove('hidden');
+    liftrBackPush('settings', closeSettings);
     let policy = 'everyone';
     let pol = null;
     try {
@@ -3636,6 +3667,7 @@ async function setDmPolicy(v) {
 }
 
 async function openBlockedList() {
+    liftrBackPush('settings-blocked', openSettings);
     const s = dmEl('settings-screen');
     const body = s.querySelector('.set-body');
     body.innerHTML = settingsHead('اللاعبين المحظورين', 'openSettings()') + '<div class="search-note">بيحمّل...</div>';
@@ -3820,3 +3852,59 @@ async function markReportDone(id) {
 
     document.addEventListener('touchcancel', function () { tracking = false; }, { passive: true });
 })();
+
+
+// ==========================================
+// زرار الرجوع بتاع التليفون (History API):
+// أي نافذة/شات/شاشة بتتفتح بنسجّلها كخطوة في سجل المتصفح،
+// فزرار الرجوع يقفل اللي فوق بس، وما يطلّعكش برة التطبيق
+// إلا لما ميبقاش فيه حاجة مفتوحة.
+// ==========================================
+const liftrBackStack = [];      // النوافذ المفتوحة بالترتيب (آخر عنصر هو اللي فوق)
+let liftrBackSentinel = false;  // هل فيه خطوة بتاعتنا لسه موجودة في السجل
+let liftrBackIgnorePop = false; // popstate جاي من history.back() بتاعنا، نتجاهله
+let liftrBackPending = false;   // فيه history.back() مجدول (قفلة من زرار داخل التطبيق)
+
+function liftrBackPush(id, closeFn) {
+    // نفس النافذة متسجلش مرتين
+    for (let i = 0; i < liftrBackStack.length; i++) {
+        if (liftrBackStack[i].id === id) { liftrBackStack[i].close = closeFn; return; }
+    }
+    if (liftrBackStack.length === 0 && !liftrBackSentinel) {
+        // أول نافذة: نضيف خطوة واحدة في السجل تكفي كل النوافذ اللي فوق بعضها
+        try { history.pushState({ liftrLayer: true }, ''); liftrBackSentinel = true; } catch (e) {}
+    }
+    liftrBackStack.push({ id: id, close: closeFn });
+}
+
+function liftrBackPop(id) {
+    for (let i = liftrBackStack.length - 1; i >= 0; i--) {
+        if (liftrBackStack[i].id === id) { liftrBackStack.splice(i, 1); break; }
+    }
+    if (liftrBackStack.length === 0 && liftrBackSentinel && !liftrBackPending) {
+        // كل النوافذ اتقفلت من زرار داخل التطبيق: نشيل الخطوة اللي ضفناها من السجل.
+        // مؤجلة شوية عشان لو نافذة تانية هتتفتح فورًا (زي فتح شات من بروفايل) تلغيها.
+        liftrBackPending = true;
+        setTimeout(function () {
+            liftrBackPending = false;
+            if (liftrBackStack.length === 0 && liftrBackSentinel) {
+                liftrBackSentinel = false;
+                liftrBackIgnorePop = true;
+                try { history.back(); } catch (e) { liftrBackIgnorePop = false; }
+            }
+        }, 0);
+    }
+}
+
+window.addEventListener('popstate', function () {
+    if (liftrBackIgnorePop) { liftrBackIgnorePop = false; return; }
+    if (!liftrBackSentinel) return;
+    liftrBackSentinel = false;
+    const top = liftrBackStack.pop();
+    if (!top) return; // القفلة حصلت من جوه التطبيق قبل كده
+    try { top.close(); } catch (e) { console.error('Back close error:', e); }
+    if (liftrBackStack.length > 0) {
+        // لسه فيه نوافذ مفتوحة تحت: نرجّع الخطوة عشان الرجوع يفضل يقفلها
+        try { history.pushState({ liftrLayer: true }, ''); liftrBackSentinel = true; } catch (e) {}
+    }
+});
