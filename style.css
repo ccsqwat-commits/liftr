@@ -1831,12 +1831,12 @@ body.dirA { --font-num: 'Oswald', 'Inter', sans-serif; }
 .dirA .seg-tab.active { border-bottom-width: 3px; }
 
 /* الشعار الكبير */
-.app-header { height: calc(60px + env(safe-area-inset-top)); }
+.app-header { height: calc(68px + env(safe-area-inset-top)); }
 .brand-logo { height: 52px; width: auto; max-width: none; }
 .auth-logo { height: 96px; width: auto; max-width: 86%; }
 .auth-logo, .brand-logo { display: block; }
 .auth-container .auth-logo { margin: 0 auto; }
-.brand-logo { height: 48px; max-width: 170px; }
+.brand-logo { height: 58px; max-width: 170px; }
 .auth-logo { height: 110px; }
 /* ===== podium V1: منصة بكتل ورقم كبير ===== */
 body.pV1 .podium-container { align-items: flex-end; gap: 6px; }
