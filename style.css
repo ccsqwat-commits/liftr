@@ -2308,3 +2308,38 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
     display: block;
     opacity: .13;
 }
+
+/* ===== Login inputs: dark, transparent, white text (incl. autofill) ===== */
+:root { color-scheme: dark; }
+.auth-card .af-input,
+.auth-card .af-input:focus,
+.auth-card .af-input:active,
+.auth-card .af-input:hover {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: #F2F3F5 !important;
+    -webkit-text-fill-color: #F2F3F5;
+    caret-color: #F2F3F5;
+    color-scheme: dark;
+    box-shadow: none;
+    border-radius: 0;
+}
+.auth-card .af-input:-webkit-autofill,
+.auth-card .af-input:-webkit-autofill:hover,
+.auth-card .af-input:-webkit-autofill:focus,
+.auth-card .af-input:-webkit-autofill:active {
+    -webkit-text-fill-color: #F2F3F5 !important;
+    caret-color: #F2F3F5;
+    -webkit-box-shadow: 0 0 0 1000px #0B0C12 inset !important;
+    box-shadow: 0 0 0 1000px #0B0C12 inset !important;
+    background-clip: content-box !important;
+    transition: background-color 99999s ease-in-out 0s;
+}
+.auth-card .af-input:autofill {
+    -webkit-text-fill-color: #F2F3F5 !important;
+    box-shadow: 0 0 0 1000px #0B0C12 inset !important;
+    background-color: #0B0C12 !important;
+    color: #F2F3F5 !important;
+}
