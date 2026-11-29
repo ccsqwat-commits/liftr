@@ -3303,9 +3303,17 @@ async function dmSendVoice(blob, secs, peerId) {
 
 function dmVoiceBubble(m, me) {
     const secs = Number(m.voice_secs) || 0;
-    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-mid="${escapeHtml(m.id)}" data-secs="${secs}">
-        <div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoice('${escapeHtml(m.id)}','${escapeHtml(m.voice_path)}',${secs})">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
+    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-mid="${escapeHtml(m.id)}" data-secs="${secs}" data-path="${escapeHtml(m.voice_path)}">
+        <div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoiceBtn(this)">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
         <small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
+}
+
+// مسار الصوت بنقراه من data-path بدل ما نحشره جوه onclick
+// (كده مفيش طريقة حد يبعت "مسار" فيه كود يتنفذ عند اللي يستقبله)
+function dmPlayVoiceBtn(btn) {
+    const box = btn && btn.closest ? btn.closest('.dm-b') : null;
+    if (!box) return;
+    dmPlayVoice(box.dataset.vid, box.dataset.path, Number(box.dataset.secs) || 0);
 }
 
 function dmSyncPlayerUI() {
