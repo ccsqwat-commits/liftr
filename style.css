@@ -1836,8 +1836,8 @@ body.dirA { --font-num: 'Oswald', 'Inter', sans-serif; }
 .auth-logo { height: 96px; width: auto; max-width: 86%; }
 .auth-logo, .brand-logo { display: block; }
 .auth-container .auth-logo { margin: 0 auto; }
-.brand-logo { height: 36px; }
-.auth-logo { height: 72px; }
+.brand-logo { height: 48px; max-width: 170px; }
+.auth-logo { height: 110px; }
 /* ===== podium V1: منصة بكتل ورقم كبير ===== */
 body.pV1 .podium-container { align-items: flex-end; gap: 6px; }
 body.pV1 .podium-card { border-radius: 14px 14px 0 0; border: 1px solid var(--border); border-bottom: 0; background: var(--bg-card); padding: 16px 6px 0; }
