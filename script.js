@@ -193,7 +193,7 @@ function toggleAuthMode(e) {
     const signupFields = document.getElementById('signup-fields');
 
     if (isLoginMode) {
-        title.innerText = 'تسجيل الدخول';
+        title.innerText = 'أهلا بعودتك';
         submitBtn.innerText = 'دخول';
         switchMsg.innerText = 'ليس لديك حساب؟';
         switchLink.innerText = 'إنشاء حساب جديد';
