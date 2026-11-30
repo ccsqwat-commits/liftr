@@ -2517,3 +2517,31 @@ body { overflow-x: clip; }
     .mf-hover, .mf-tilt, .mf-glass, .mf-shine, .mf-ov.pulse, .mf-glow { animation: none; }
     .mf-shine { display: none; }
 }
+
+/* v37: الكارت جوه المساحة الظاهرة (الارتفاع في --mf-h): العضلة فوق ظاهرة، والكارت تحتها، والزرار فوق الشريط السفلي */
+.mf-card.focus { height: var(--mf-h, auto); padding: 10px 12px 10px; display: flex; flex-direction: column; }
+.mf-card.focus .mf-views { display: none; }
+.mf-card.focus .mf-viewport { flex: 1 1 0; min-height: 130px; height: auto; }
+.mf-card.focus .mf-info { position: relative; flex: none; margin: 6px 0 0; display: flex; justify-content: center; }
+.mf-card.focus .mf-hover { width: min(100%, 330px); }
+.mf-card.focus .mf-glass { padding: 11px 13px 9px; border-radius: 22px; }
+.mf-card.focus .mg-head { margin-bottom: 4px; gap: 9px; }
+.mf-card.focus .mg-ic { flex-basis: 30px; width: 30px; height: 30px; border-radius: 10px; }
+.mf-card.focus .mg-head h2 { font-size: 14.5px; }
+.mf-card.focus .mg-head span { font-size: 9px; }
+.mf-card.focus .mg-sec { padding: 4px 0; }
+.mf-card.focus .mg-sec small { font-size: 10px; margin-bottom: 1px; }
+.mf-card.focus .mg-sec p { font-size: 10.8px; line-height: 1.5; }
+.mf-card.focus .mg-sec em { font-size: 9px; }
+.mf-card.focus .mg-chs i { font-size: 10px; padding: 2px 8px; }
+.mf-card.focus .mg-src { padding-top: 4px; margin-top: 1px; }
+.mf-card.focus .mg-src summary { font-family: inherit; font-size: 9.5px; color: rgba(255,255,255,.7); cursor: pointer; list-style: none; direction: rtl; text-align: right; }
+.mf-card.focus .mg-src summary::-webkit-details-marker { display: none; }
+.mf-card.focus .mg-src summary::after { content: " ▾"; }
+.mf-card.focus .mg-src[open] summary::after { content: " ▴"; }
+.mf-card.focus .mg-src div { margin-top: 3px; }
+.mf-card.focus .mg-cta { height: 38px; margin-top: 9px; font-size: 13.5px; }
+.mf-card.focus.tight .mg-sec p { font-size: 10px; line-height: 1.42; }
+.mf-card.focus.tight .mg-sec em { display: none; }
+.mf-card.focus.tight .mg-head span { display: none; }
+.mf-card.focus.tight .mg-sec { padding: 3px 0; }
