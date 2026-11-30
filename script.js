@@ -1640,17 +1640,59 @@ function prCardHtml(id) {
         <div class="mg-sec mg-red"><small>لما تنقبض (Concentric)</small><p>${e(c.concentric_ar)}</p></div>
         <div class="mg-sec mg-blue"><small>لما تطول (Eccentric / تمدد)</small><p>${e(c.eccentric_ar)}</p></div>
         <div class="mg-sec"><small>أشهر تمارينها</small><div class="mg-chs">${(c.exercises_ar || []).map(x => `<i>${e(x)}</i>`).join('')}</div></div>
-        <div class="mg-src">${srcs}</div>
+        <details class="mg-src"><summary>المصادر</summary><div>${srcs}</div></details>
     </div><button type="button" class="mg-cta" onclick="prConfirmPart()">اختيار العضلة</button></div></div>`;
+}
+
+function prFocusLayout(scroll) {
+    const card = document.getElementById('mf-card');
+    if (!card || !card.classList.contains('focus')) return;
+    const content = card.closest('.app-content');
+    const header = document.querySelector('.app-header');
+    const nav = document.querySelector('.app-navbar');
+    if (!content || !header || !nav) return;
+    const anchor = (() => {
+        const sub = document.getElementById('pr-part-chips');
+        return sub && !sub.classList.contains('hidden') ? sub : document.getElementById('pr-group-chips');
+    })() || card;
+    const top = header.getBoundingClientRect().bottom + 6;
+    const bottom = nav.getBoundingClientRect().top - 8;
+    const offset = card.getBoundingClientRect().top - anchor.getBoundingClientRect().top;
+    const h = Math.max(300, Math.round(bottom - top - offset));
+    card.style.setProperty('--mf-h', h + 'px');
+    card.classList.remove('tight');
+    const delta = anchor.getBoundingClientRect().top - top;
+    if (scroll) content.scrollTo({ top: content.scrollTop + delta, behavior: 'smooth' });
+    else if (Math.abs(delta) > 2) content.scrollTop += delta;
+    const vp = document.getElementById('mf-viewport');
+    if (vp && vp.clientHeight < 170) card.classList.add('tight');
+    prCamera();
+}
+
+let prFocusBound = false;
+function prBindFocusResize() {
+    if (prFocusBound) return;
+    prFocusBound = true;
+    const f = () => prFocusLayout(false);
+    window.addEventListener('resize', f);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', f);
 }
 
 function prRenderCard() {
     const box = document.getElementById('mf-info');
     const card = document.getElementById('mf-card');
     const show = !!(prPart && prCardOpen && MUSCLE_CARDS[prPart]);
-    if (card) card.classList.toggle('focus', show);
+    if (card) {
+        card.classList.toggle('focus', show);
+        if (!show) card.style.removeProperty('--mf-h');
+    }
     if (!box) return;
     box.innerHTML = show ? prCardHtml(prPart) : '';
+    if (show) {
+        prBindFocusResize();
+        prFocusLayout(true);
+        setTimeout(() => prFocusLayout(false), 450);
+    }
 }
 
 function prConfirmPart() {
