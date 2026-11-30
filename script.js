@@ -2461,17 +2461,25 @@ async function fetchNotifications() {
             console.error('Likes Notif Error:', e);
         }
     }
-    return { requests: reqRes.data || [], reviews: recRes.data || [], likes: likeRows };
+    // توثيق الحساب (علامة الصح الزرقاء): إشعار مرة واحدة على كل جهاز
+    let verifiedNew = false;
+    try {
+        const vr = await supabaseClient.from('profiles').select('is_verified').eq('id', currentUser.id).maybeSingle();
+        verifiedNew = !!(vr.data && vr.data.is_verified) && !localStorage.getItem('liftr_verified_seen_' + currentUser.id);
+    } catch (e) {
+        console.error('Verified Notif Error:', e);
+    }
+    return { requests: reqRes.data || [], reviews: recRes.data || [], likes: likeRows, verifiedNew };
 }
 
 async function refreshBell() {
     if (!currentUser) return;
     try {
-        const { requests, reviews, likes } = await fetchNotifications();
+        const { requests, reviews, likes, verifiedNew } = await fetchNotifications();
         const seen = Number(localStorage.getItem(seenKey()) || 0);
         const newReviews = reviews.filter(r => new Date(r.reviewed_at).getTime() > seen).length;
         const newLikes = likes.filter(l => new Date(l.created_at).getTime() > seen).length;
-        setCountBadge('bell-dot', requests.length + newReviews + newLikes, true);
+        setCountBadge('bell-dot', requests.length + newReviews + newLikes + (verifiedNew ? 1 : 0), true);
         refreshAdminBadge();
     } catch (err) {
         console.error('Bell Error:', err);
@@ -2497,10 +2505,20 @@ async function openNotifications() {
     liftrBackPush('notif', closeNotifications);
     list.innerHTML = '<div class="search-note">بيحمّل...</div>';
     try {
-        const { requests, reviews, likes } = await fetchNotifications();
+        const { requests, reviews, likes, verifiedNew } = await fetchNotifications();
         localStorage.setItem(seenKey(), String(Date.now()));
+        if (verifiedNew) localStorage.setItem('liftr_verified_seen_' + currentUser.id, '1');
 
         let html = '';
+        if (verifiedNew) {
+            html += `
+                <div class="list-card notif-item">
+                    <div class="user-meta">
+                        <h4>تم توثيق حسابك ✓</h4>
+                        <p>حسابك دلوقتي عليه علامة التوثيق الزرقاء</p>
+                    </div>
+                </div>`;
+        }
         requests.forEach(r => {
             const p = r.profiles || {};
             html += `
