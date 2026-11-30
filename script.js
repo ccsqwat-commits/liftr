@@ -1544,7 +1544,19 @@ let prVideoUrl = null;
 // اختيار التمرين بالجسم (عضلة -> تمارينها) - خطوة 1 في تسجيل الرقم
 // الصور كلها في ملف واحد (أطلس) مدمج جوه ملف الستايل
 // ==========================================
-const PR_ATLAS = { cols: 7, rows: 6, idx: {"base|front":[0,0],"base|back":[1,0],"chest_upper|front":[2,0],"chest_mid|front":[3,0],"chest_lower|front":[4,0],"abs|front":[5,0],"abs|back":[6,0],"lats|front":[0,1],"lats|back":[1,1],"upper_back|back":[2,1],"mid_back|back":[3,1],"lower_back|front":[4,1],"lower_back|back":[5,1],"triceps_long|front":[6,1],"triceps_long|back":[0,2],"triceps_lateral|front":[1,2],"triceps_lateral|back":[2,2],"triceps_medial|front":[3,2],"triceps_medial|back":[4,2],"biceps|front":[5,2],"biceps|back":[6,2],"forearms|front":[0,3],"forearms|back":[1,3],"delt_front|front":[2,3],"delt_side|front":[3,3],"delt_side|back":[4,3],"delt_rear|front":[5,3],"delt_rear|back":[6,3],"quads|front":[0,4],"quads|back":[1,4],"hamstrings|front":[2,4],"hamstrings|back":[3,4],"glutes|front":[4,4],"glutes|back":[5,4],"calves|front":[6,4],"calves|back":[0,5],"adductors|front":[1,5],"adductors|back":[2,5]}, bbox: {"chest_upper|front":[20.8,5.3,79.4,12.1],"chest_mid|front":[22.2,6.3,77.8,18.0],"chest_lower|front":[24.7,11.0,75.3,20.8],"abs|front":[28.9,15.4,71.1,43.6],"abs|back":[29.2,16.0,70.8,43.6],"lats|front":[22.8,11.1,77.2,22.5],"lats|back":[25.6,11.3,74.4,37.4],"upper_back|back":[29.4,5.0,70.6,24.7],"mid_back|back":[25.0,0.4,75.0,14.3],"lower_back|front":[39.7,4.5,60.6,38.4],"lower_back|back":[37.8,9.0,60.8,40.7],"triceps_long|front":[23.6,15.5,76.4,21.2],"triceps_long|back":[16.7,10.3,83.3,26.5],"triceps_lateral|front":[15.0,10.9,85.0,17.8],"triceps_lateral|back":[14.4,12.0,85.6,26.5],"triceps_medial|front":[20.6,18.4,79.4,25.3],"triceps_medial|back":[15.0,11.9,85.0,26.9],"biceps|front":[13.6,11.0,86.4,29.0],"biceps|back":[13.6,15.0,86.4,25.4],"forearms|front":[0.8,22.3,99.2,52.2],"forearms|back":[0.8,20.9,99.2,52.2],"delt_front|front":[18.6,4.3,81.4,13.8],"delt_side|front":[14.7,4.8,85.3,14.4],"delt_side|back":[14.7,4.8,85.3,12.6],"delt_rear|front":[16.1,12.6,83.9,15.3],"delt_rear|back":[16.1,5.4,83.9,14.5],"quads|front":[26.4,36.7,73.6,76.6],"quads|back":[26.4,47.6,73.6,72.3],"hamstrings|front":[30.8,54.4,69.2,75.8],"hamstrings|back":[30.8,47.2,69.2,73.3],"glutes|front":[27.8,34.2,72.5,45.6],"glutes|back":[28.1,32.9,71.9,51.8],"calves|front":[30.0,68.6,70.3,88.0],"calves|back":[29.7,67.0,70.3,90.4],"adductors|front":[37.8,41.8,62.2,76.8],"adductors|back":[33.9,45.6,65.8,73.8]} };
+const PR_ATLAS = { bbox: {"chest_upper|front":[25.7,19.3,74.3,24.9],"chest_mid|front":[27.2,20.1,72.7,29.7],"chest_lower|front":[29.1,24.0,71.0,31.5],"abs|front":[32.6,27.1,67.4,50.9],"abs|back":[32.9,27.9,67.1,50.8],"lats|front":[27.7,23.9,72.3,33.5],"lats|back":[28.1,24.3,72.1,45.8],"mid_back|back":[33.1,12.2,66.9,35.3],"upper_back|back":[29.4,10.1,70.6,27.5],"lower_back|front":[41.3,18.6,58.7,46.7],"lower_back|back":[38.6,19.0,61.4,48.5],"triceps_long|front":[28.1,27.7,71.8,32.6],"triceps_long|back":[22.5,23.4,77.5,36.8],"triceps_lateral|front":[21.2,26.9,78.8,29.6],"triceps_lateral|back":[20.8,24.9,79.2,36.8],"triceps_medial|front":[25.7,30.1,74.3,35.8],"triceps_medial|back":[21.1,24.7,78.9,37.2],"biceps|front":[20.0,22.5,80.0,38.9],"biceps|back":[20.0,29.7,80.0,36.0],"forearms|front":[9.4,33.3,90.6,58.0],"forearms|back":[9.4,32.2,90.6,58.0],"delt_front|front":[24.1,18.5,75.9,26.2],"delt_side|front":[21.0,18.9,79.0,26.8],"delt_side|back":[21.0,18.9,79.0,25.4],"delt_rear|front":[21.9,25.4,78.1,27.5],"delt_rear|back":[21.9,19.4,78.1,27.0],"quads|front":[30.5,45.2,69.5,78.2],"quads|back":[30.5,53.1,69.5,74.7],"hamstrings|front":[34.2,59.4,65.8,77.7],"hamstrings|back":[34.2,53.9,65.8,75.5],"glutes|front":[31.6,43.2,68.4,52.5],"glutes|back":[32.1,42.2,68.4,57.6],"calves|front":[33.4,71.5,66.6,87.6],"calves|back":[33.4,70.2,66.6,89.7],"adductors|front":[39.7,49.5,60.0,78.4],"adductors|back":[36.9,52.5,63.1,75.9]} };
+// كروت معلومات العضلات (محتوى معتمد من المستخدم، مصادره جوه كل كارت)
+const MUSCLE_CARDS = {"chest_upper":{"title_ar":"أعلى الصدر","title_en":"PECTORALIS MAJOR · CLAVICULAR HEAD","origin_ar":"النص الأمامي من عظمة الترقوة","origin_en":"Clavicle (medial half)","insertion_ar":"أعلى عظمة العضد","insertion_en":"Humerus (crest of greater tubercle)","concentric_ar":"بتقرب دراعك لجسمك، وبترفعه قدام، وبتلفه لجوا.","eccentric_ar":"بتطول لما دراعك يبعد عن جسمك أو يرجع ورا بتحكم، زي نزول البنش إنكلاين أو فتح الدمبل.","exercises_ar":["بنش إنكلاين بالدمبل","جهاز الدفع العلوي","فتح كابل من تحت لفوق"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Pectoralis major (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Pectoralis_major"}]},"chest_mid":{"title_ar":"منتصف الصدر","title_en":"PECTORALIS MAJOR · STERNOCOSTAL HEAD","origin_ar":"عظمة القص والغضاريف الأمامية للضلوع العلوية","origin_en":"Sternum and upper costal cartilages","insertion_ar":"أعلى عظمة العضد","insertion_en":"Humerus (crest of greater tubercle)","concentric_ar":"بتقرب دراعك لنص جسمك بقوة، زي الضغط في البنش المستوي.","eccentric_ar":"بتطول لما تفتح دراعك جنب جسمك بتحكم، زي نزول الفلاي أو البنش.","exercises_ar":["بنش مستوي بالدمبل","فراشة","كابل كروس"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Pectoralis major (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Pectoralis_major"}]},"chest_lower":{"title_ar":"أسفل الصدر","title_en":"PECTORALIS MAJOR · ABDOMINAL PART","origin_ar":"الغضاريف السفلية للضلوع ولفافة عضلة البطن الأمامية","origin_en":"Lower costal cartilages and rectus sheath","insertion_ar":"أعلى عظمة العضد","insertion_en":"Humerus (crest of greater tubercle)","concentric_ar":"بتنزّل دراعك من فوق لتحت وبتقربه لجسمك، زي الديبس.","eccentric_ar":"بتطول لما دراعك يطلع فوق مستوى الكتف بتحكم، زي طلعة الديبس البطيئة.","exercises_ar":["ديبس بميل قدام","بنش ديكلاين","كابل كروس من فوق لتحت"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Pectoralis major (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Pectoralis_major"}]},"abs":{"title_ar":"البطن","title_en":"RECTUS ABDOMINIS","origin_ar":"عظمة العانة من قدام الحوض","origin_en":"Pubic crest and symphysis","insertion_ar":"غضاريف الضلوع من 5 لـ 7 وعظمة القص","insertion_en":"Costal cartilages 5-7 and xiphoid process","concentric_ar":"بتلف العمود الفقري وبتقرب صدرك لحوضك، زي الكرانش.","eccentric_ar":"بتطول لما جذعك يفرد أو يميل لورا بتحكم، زي النزول البطيء في الكرانش.","exercises_ar":["كرانش","رفع الرجل معلق","بلانك"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.4","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-4-axial-muscles-of-the-abdominal-wall-and-thorax"},{"name":"Wikipedia: Rectus abdominis muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Rectus_abdominis_muscle"}]},"lats":{"title_ar":"الجناح (لاتس)","title_en":"LATISSIMUS DORSI","origin_ar":"الفقرات الصدرية والقطنية السفلية، والحوض، والضلوع السفلية","origin_en":"Lower thoracic/lumbar vertebrae, iliac crest, lower ribs","insertion_ar":"أعلى عظمة العضد من قدام","insertion_en":"Humerus (intertubercular groove)","concentric_ar":"بتسحب دراعك لتحت ولورا ناحية جسمك، زي العقلة والسحب العالي.","eccentric_ar":"بتطول لما دراعك يطلع فوق راسك بتحكم، زي طلعة السحب العالي البطيئة.","exercises_ar":["سحب عالي","عقلة","سحب عالي ون هاند كيبل"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Latissimus dorsi muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle"}]},"upper_back":{"title_ar":"أعلى الظهر والتراب","title_en":"UPPER TRAPEZIUS · LEVATOR SCAPULAE","origin_ar":"قاع الجمجمة والفقرات الرقبية","origin_en":"Skull base and cervical vertebrae","insertion_ar":"الترقوة وأعلى لوح الكتف","insertion_en":"Lateral clavicle and acromion","concentric_ar":"بترفع كتفك ناحية ودنك، زي هزة الكتفين (شرج).","eccentric_ar":"بتطول لما كتفك ينزل لتحت بتحكم مع الوزن.","exercises_ar":["تراب بالدمبل واقف","سحب على السميث"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Trapezius (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Trapezius"}]},"mid_back":{"title_ar":"منتصف الظهر","title_en":"RHOMBOIDS · MIDDLE TRAPEZIUS","origin_ar":"الفقرات الرقبية والصدرية العلوية","origin_en":"C7-T5 vertebrae","insertion_ar":"الحد الداخلي للوح الكتف","insertion_en":"Medial border of scapula","concentric_ar":"بتقرب لوحي كتفك لبعض، زي آخر حركة في السحب الأرضي.","eccentric_ar":"بتطول لما كتفك يتباعد قدام بتحكم، زي رجوع السحب البطيء.","exercises_ar":["T bar","سحب أرضي ماسكة واسعة","كيلسو شراجز (ضم لوحين الكتف)"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Rhomboid muscles (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Rhomboid_muscles"}]},"lower_back":{"title_ar":"أسفل الظهر","title_en":"ERECTOR SPINAE","origin_ar":"العجز والحوض من ورا","origin_en":"Sacrum and iliac crest","insertion_ar":"الضلوع والفقرات طول العمود الفقري","insertion_en":"Ribs and vertebrae along the spine","concentric_ar":"بتفرد ظهرك وبتثبت جذعك، زي طلعة الديدلفت.","eccentric_ar":"بتطول مع انحناء الجذع قدام بتحكم وظهر ثابت، زي نزول الديدلفت البطيء.","exercises_ar":["ديدلفت","هايبر إكستنشن"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.3/11.4","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-4-axial-muscles-of-the-abdominal-wall-and-thorax"},{"name":"Wikipedia: Erector spinae muscles (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Erector_spinae_muscles"}]},"triceps_long":{"title_ar":"ترايسبس: الرأس الطويل","title_en":"TRICEPS BRACHII · LONG HEAD","origin_ar":"أسفل مفصل الكتف، في عظمة اللوح","origin_en":"Infraglenoid tubercle","insertion_ar":"طرف عظمة الزند عند المرفق","insertion_en":"Olecranon","concentric_ar":"بتقصر وتفرد المرفق، وبتساعد في تثبيت مفصل الكتف.","eccentric_ar":"مفيش انبساط نشط. بتطول لما المرفق يتني وانت بتنزّل الوزن بتحكم، وأكتر تمدد لما الدراع فوق الراس.","exercises_ar":["أوفر هيد","ديبس"],"sources":[{"name":"Gray's Anatomy (1918), plate 444","url":"http://ascenttrust.com/Archive/Manual/page444.html"},{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Loyola Lumen Dissector: Triceps","url":"https://www.lumen.luc.edu/lumen/meded/grossanatomy/dissector/muscles/tric.htm"},{"name":"Maeo et al. 2022, Eur J Sport Sci (PubMed 35819335)","url":"https://pubmed.ncbi.nlm.nih.gov/35819335"}]},"triceps_lateral":{"title_ar":"ترايسبس: الرأس الجانبي","title_en":"TRICEPS BRACHII · LATERAL HEAD","origin_ar":"خلف عظمة العضد من فوق","origin_en":"Posterior humerus, above radial groove","insertion_ar":"طرف عظمة الزند عند المرفق","insertion_en":"Olecranon","concentric_ar":"بتفرد المرفق، وأكتر رأس ظاهر في شكل الترايسبس من برا.","eccentric_ar":"بتطول لما المرفق يتني بتحكم، زي نزول التراي بالكابل البطيء.","exercises_ar":["تراي بالكابل حبل","كيك باك بالدمبل","بوش داون"],"sources":[{"name":"Gray's Anatomy (1918), plate 444","url":"http://ascenttrust.com/Archive/Manual/page444.html"},{"name":"Wikipedia: Triceps (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Triceps"}]},"triceps_medial":{"title_ar":"ترايسبس: الرأس الإنسي","title_en":"TRICEPS BRACHII · MEDIAL HEAD","origin_ar":"خلف عظمة العضد من تحت","origin_en":"Posterior humerus, below radial groove","insertion_ar":"طرف عظمة الزند عند المرفق","insertion_en":"Olecranon","concentric_ar":"بتفرد المرفق في كل التمارين، حتى بالقبضة المعكوسة.","eccentric_ar":"بتطول لما المرفق يتني بتحكم تحت الوزن.","exercises_ar":["تراي قبضة معكوسة","ديبس","ضغط ضيق بالبار"],"sources":[{"name":"Gray's Anatomy (1918), plate 444","url":"http://ascenttrust.com/Archive/Manual/page444.html"},{"name":"Wikipedia: Triceps (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Triceps"}]},"biceps":{"title_ar":"بايسبس","title_en":"BICEPS BRACHII","origin_ar":"رأس طويل من فوق حفرة مفصل الكتف، ورأس قصير من ناتئ لوح الكتف","origin_en":"Supraglenoid tubercle (long), coracoid process (short)","insertion_ar":"عظمة الكعبرة في الساعد","insertion_en":"Radial tuberosity","concentric_ar":"بتني مرفقك وبتلف كفك لفوق، زي الكيرل.","eccentric_ar":"بتطول لما مرفقك يفرد بتحكم، زي نزول الكيرل البطيء.","exercises_ar":["بريتشر كيرل","نو شيت كيرل","هامر كيرل"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Biceps (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Biceps"}]},"forearms":{"title_ar":"سواعد","title_en":"FOREARM FLEXORS · EXTENSORS","origin_ar":"حول نهايات عظمة العضد عند المرفق","origin_en":"Medial and lateral epicondyles of humerus","insertion_ar":"عظام الرسغ والأصابع","insertion_en":"Wrist and finger bones","concentric_ar":"بتني وبتفرد رسغك وبتقفل قبضتك، زي قبضة البار.","eccentric_ar":"بتطول مع فتح القبضة أو فرد الرسغ بتحكم تحت الوزن.","exercises_ar":["كيرل رسغ بالبار","مشي المزارع (فارمر ووك)","هامر كيرل"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"}]},"delt_front":{"title_ar":"كتف أمامي","title_en":"DELTOID · ANTERIOR (CLAVICULAR)","origin_ar":"الثلث الأمامي من عظمة الترقوة","origin_en":"Lateral third of clavicle","insertion_ar":"منتصف عظمة العضد من برا","insertion_en":"Deltoid tuberosity of humerus","concentric_ar":"بترفع دراعك قدامك، وبتشارك في ضغط الكتف.","eccentric_ar":"بتطول لما دراعك ينزل من قدام بتحكم.","exercises_ar":["رفع أمامي بالدمبل","ضغط كتف بالبار","رفع أمامي بالكابل"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Deltoid muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Deltoid_muscle"}]},"delt_side":{"title_ar":"كتف جانبي","title_en":"DELTOID · LATERAL (ACROMIAL)","origin_ar":"ناتئ لوح الكتف (الأكروميون)","origin_en":"Acromion of scapula","insertion_ar":"منتصف عظمة العضد من برا","insertion_en":"Deltoid tuberosity of humerus","concentric_ar":"بترفع دراعك للجنب لحد مستوى الكتف.","eccentric_ar":"بتطول لما دراعك ينزل من الجنب بتحكم، زي نزول الرفع الجانبي البطيء.","exercises_ar":["رفع جانبي بالدمبل","رفع جانبي بالكابل","رفع جانبي على الجهاز"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Deltoid muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Deltoid_muscle"}]},"delt_rear":{"title_ar":"كتف خلفي","title_en":"DELTOID · POSTERIOR (SPINAL)","origin_ar":"شوكة لوح الكتف","origin_en":"Spine of scapula","insertion_ar":"منتصف عظمة العضد من برا","insertion_en":"Deltoid tuberosity of humerus","concentric_ar":"بتسحب دراعك لورا وبتفتحه للجنب وانت مائل، زي الفلاي الخلفي.","eccentric_ar":"بتطول لما دراعك يرجع قدام جسمك بتحكم.","exercises_ar":["فراشة عكسي","فيس بول"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.5","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs"},{"name":"Wikipedia: Deltoid muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Deltoid_muscle"}]},"quads":{"title_ar":"فخذ أمامي (كوادز)","title_en":"QUADRICEPS FEMORIS","origin_ar":"الحوض (للمستقيمة الفخذية) وأعلى عظمة الفخذ (للباقي)","origin_en":"Ilium (rectus femoris) and femoral shaft (vasti)","insertion_ar":"الرضفة ومنها لعظمة القصبة","insertion_en":"Patella and tibial tuberosity","concentric_ar":"بتفرد ركبتك، زي طلعة السكوات والليج برس.","eccentric_ar":"بتطول مع ثني الركبة بتحكم، زي نزول السكوات البطيء.","exercises_ar":["سكوات بالبار","ليج برس","لانجز"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.6","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs"},{"name":"Wikipedia: Quadriceps (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Quadriceps"}]},"hamstrings":{"title_ar":"فخذ خلفي","title_en":"HAMSTRINGS","origin_ar":"عظمة الجلوس في الحوض","origin_en":"Ischial tuberosity","insertion_ar":"خلف أعلى عظمتي الساق","insertion_en":"Proximal tibia and fibula","concentric_ar":"بتني ركبتك وبتسحب فخذك لورا، زي الليج كيرل.","eccentric_ar":"بتطول مع فرد الركبة أو انحناء الجذع بتحكم، زي نزول الرومانيان ديدلفت.","exercises_ar":["رومانيان ديدلفت","ليج كيرل نايم","ليج كيرل قاعد"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.6","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs"},{"name":"Wikipedia: Hamstring (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Hamstring"}]},"glutes":{"title_ar":"المؤخرة (جلوت)","title_en":"GLUTEUS MAXIMUS · MEDIUS","origin_ar":"خلف الحوض والعجز","origin_en":"Ilium, sacrum and coccyx","insertion_ar":"أعلى عظمة الفخذ من ورا","insertion_en":"Gluteal tuberosity and iliotibial tract","concentric_ar":"بتفرد حوضك وبتطلع فخذك لورا، زي طلعة الهيب ثراست.","eccentric_ar":"بتطول مع ثني الحوض بتحكم، زي النزول في السكوات العميق.","exercises_ar":["هيب ثراست","سكوات","لانجز مشي"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.6","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs"},{"name":"Wikipedia: Gluteus maximus (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Gluteus_maximus"}]},"calves":{"title_ar":"السمانة","title_en":"GASTROCNEMIUS · SOLEUS","origin_ar":"خلف عظمة الفخذ (الجاسترو) وخلف عظام الساق (السوليوس)","origin_en":"Femoral condyles (gastrocnemius), tibia/fibula (soleus)","insertion_ar":"عظمة الكعب عن طريق وتر أخيل","insertion_en":"Calcaneus via Achilles tendon","concentric_ar":"بترفع كعبك وتقف على صوابعك، زي الكالف ريز.","eccentric_ar":"بتطول لما كعبك ينزل تحت مستوى رجلك بتحكم.","exercises_ar":["كالف ريز واقف","كالف ريز قاعد","كالف على الليج برس"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.6","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs"},{"name":"Wikipedia: Gastrocnemius muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Gastrocnemius_muscle"},{"name":"Wikipedia: Soleus muscle (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Soleus_muscle"}]},"adductors":{"title_ar":"باطن الفخذ","title_en":"HIP ADDUCTORS","origin_ar":"عظمة العانة من قدام الحوض","origin_en":"Pubis and ischial ramus","insertion_ar":"خلف عظمة الفخذ","insertion_en":"Linea aspera of femur","concentric_ar":"بتقرب فخذك لجسمك، زي جهاز ضم الفخذ.","eccentric_ar":"بتطول لما فخذك يبعد عن جسمك بتحكم، زي النزول في السومو سكوات.","exercises_ar":["جهاز ضم الفخذ","سومو سكوات","ضم بالكابل"],"sources":[{"name":"OpenStax Anatomy & Physiology 2e, 11.6","url":"https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs"},{"name":"Wikipedia: Adductor muscles of the hip (CC BY-SA)","url":"https://en.wikipedia.org/wiki/Adductor_muscles_of_the_hip"}]}};
+let prCardOpen = false;
+let prAtlasLoading = false;
+function prLoadAtlas() {
+    if (prAtlasLoading) return;
+    prAtlasLoading = true;
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'muscles-atlas.css?v=1';
+    document.head.appendChild(l);
+}
 const PR_GROUPS = [
     { key: 'chest', ar: 'صدر', view: 'front' },
     { key: 'back', ar: 'ظهر', view: 'back' },
@@ -1558,25 +1570,22 @@ let prGroup = null;
 let prPart = null;
 let prMuscleView = 'front';
 
-function prLayerStyle(pid, view) {
+function prLayerClass(pid, view) {
     const k = pid + '|' + view;
-    const t = PR_ATLAS.idx[k];
-    if (!t) return null;
-    const px = PR_ATLAS.cols > 1 ? t[0] / (PR_ATLAS.cols - 1) * 100 : 0;
-    const py = PR_ATLAS.rows > 1 ? t[1] / (PR_ATLAS.rows - 1) * 100 : 0;
-    return `background-size:${PR_ATLAS.cols * 100}% ${PR_ATLAS.rows * 100}%;background-position:${px}% ${py}%`;
+    return (pid === 'base' || PR_ATLAS.bbox[k]) ? 'mfl-' + pid + '-' + view : null;
 }
 
 function prViewHtml(view) {
-    let h = `<div class="mf-layer" style="${prLayerStyle('base', view)}"></div>`;
+    let h = `<div class="mf-layer ${prLayerClass('base', view)}"></div>`;
     PR_PARTS.forEach(p => {
-        const st = prLayerStyle(p.id, view);
-        if (st) h += `<div class="mf-layer mf-ov" data-p="${p.id}" style="${st}"></div>`;
+        const c = prLayerClass(p.id, view);
+        if (c) h += `<div class="mf-layer mf-ov ${c}" data-p="${p.id}"></div>`;
     });
     return `<div class="mf-view" data-v="${view}">${h}</div>`;
 }
 
 function ensurePrPicker() {
+    prLoadAtlas();
     if (document.getElementById('pr-picker')) return;
     const grid = document.getElementById('pr-ex-grid');
     if (!grid) return;
@@ -1590,6 +1599,7 @@ function ensurePrPicker() {
             <div class="mf-views"><button type="button" class="mf-vbtn active" data-v="front" onclick="setMuscleView('front')">من الأمام</button><button type="button" class="mf-vbtn" data-v="back" onclick="setMuscleView('back')">من الخلف</button></div>
             <div class="mf-viewport" id="mf-viewport"><div class="mf-stage" id="mf-stage">${prViewHtml('front')}${prViewHtml('back')}</div></div>
             <div class="mf-hint" id="mf-hint">اختار العضلة من فوق</div>
+            <div class="mf-info" id="mf-info"></div>
         </div>
         <div class="mf-title hidden" id="mf-title"></div>`;
     grid.parentNode.insertBefore(wrap, grid);
@@ -1601,6 +1611,7 @@ function prPartsOf(g) { return PR_PARTS.filter(p => p.g === g); }
 function prUpdateLayers() {
     const stage = document.getElementById('mf-stage');
     if (!stage) return;
+    stage.querySelectorAll('.mf-glow').forEach(el => el.remove());
     stage.querySelectorAll('.mf-ov').forEach(el => {
         const p = el.dataset.p;
         const part = PR_PARTS.find(x => x.id === p);
@@ -1608,7 +1619,45 @@ function prUpdateLayers() {
         if (prPart) o = p === prPart ? 1 : (part && part.g === prGroup ? 0.22 : 0);
         else if (prGroup) o = part && part.g === prGroup ? 0.85 : 0;
         el.style.opacity = o;
+        const pulse = !!(prPart && p === prPart && prCardOpen);
+        el.classList.toggle('pulse', pulse);
+        if (pulse) {
+            const g = document.createElement('div');
+            g.className = 'mf-layer mf-glow ' + [...el.classList].find(c => c.indexOf('mfl-') === 0);
+            el.parentNode.appendChild(g);
+        }
     });
+}
+
+function prCardHtml(id) {
+    const c = MUSCLE_CARDS[id];
+    if (!c) return '';
+    const e = escapeHtml;
+    const srcs = (c.sources || []).map(s => `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.name)}</a>`).join(' · ');
+    return `<div class="mf-hover"><div class="mf-tilt"><div class="mf-glass"><div class="mf-shine"></div>
+        <div class="mg-head"><div class="mg-ic">${icon('dumbbell', 20)}</div><div><h2>${e(c.title_ar)}</h2><span>${e(c.title_en)}</span></div></div>
+        <div class="mg-sec"><p><small>البداية</small><b>${e(c.origin_ar)}</b> <em>${e(c.origin_en)}</em></p><p><small>النهاية</small><b>${e(c.insertion_ar)}</b> <em>${e(c.insertion_en)}</em></p></div>
+        <div class="mg-sec mg-red"><small>لما تنقبض (Concentric)</small><p>${e(c.concentric_ar)}</p></div>
+        <div class="mg-sec mg-blue"><small>لما تطول (Eccentric / تمدد)</small><p>${e(c.eccentric_ar)}</p></div>
+        <div class="mg-sec"><small>أشهر تمارينها</small><div class="mg-chs">${(c.exercises_ar || []).map(x => `<i>${e(x)}</i>`).join('')}</div></div>
+        <div class="mg-src">${srcs}</div>
+    </div><button type="button" class="mg-cta" onclick="prConfirmPart()">اختيار العضلة</button></div></div>`;
+}
+
+function prRenderCard() {
+    const box = document.getElementById('mf-info');
+    const card = document.getElementById('mf-card');
+    const show = !!(prPart && prCardOpen && MUSCLE_CARDS[prPart]);
+    if (card) card.classList.toggle('focus', show);
+    if (!box) return;
+    box.innerHTML = show ? prCardHtml(prPart) : '';
+}
+
+function prConfirmPart() {
+    prCardOpen = false;
+    prAfterPick(true);
+    const grid = document.getElementById('pr-ex-grid');
+    if (grid) setTimeout(() => grid.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 350);
 }
 
 function setMuscleView(v, silent) {
@@ -1663,14 +1712,16 @@ function prExMatches(ex) {
 }
 
 function prAfterPick(changed) {
+    if (!(prPart && MUSCLE_CARDS[prPart])) prCardOpen = false;
     prShowPartChips();
     prUpdateLayers();
+    prRenderCard();
     const card = document.getElementById('mf-card');
     if (card) card.classList.add('has-sel');
     const gi = PR_GROUPS.find(x => x.key === prGroup);
     const pi = PR_PARTS.find(x => x.id === prPart);
     const title = document.getElementById('mf-title');
-    if (title) { title.textContent = 'تمارين ' + (pi ? pi.ar : gi.ar); title.classList.remove('hidden'); }
+    if (title) { title.textContent = 'تمارين ' + (pi ? pi.ar : gi.ar); title.classList.toggle('hidden', prCardOpen); }
     const hint = document.getElementById('mf-hint'); if (hint) hint.classList.add('hidden');
     prCamera();
     if (changed) {
@@ -1679,6 +1730,7 @@ function prAfterPick(changed) {
         const ok = exercisesCache.some(e => prExMatches(e) && String(e.id) === String(cur));
         if (!ok && sel) sel.value = '';
     }
+    if (prCardOpen) { const g = document.getElementById('pr-ex-grid'); if (g) g.innerHTML = ''; return; }
     buildPrExerciseGrid(changed);
 }
 
@@ -1689,6 +1741,9 @@ function pickMuscle(key) {
     const changed = prGroup !== key || prPart !== null;
     prGroup = key;
     prPart = null;
+    prCardOpen = false;
+    const only = prPartsOf(key);
+    if (only.length === 1 && MUSCLE_CARDS[only[0].id]) { prPart = only[0].id; prCardOpen = true; }
     document.querySelectorAll('#pr-group-chips .chip-item').forEach(c => c.classList.toggle('active', c.dataset.g === key));
     setMuscleView(gi.view, true);
     prAfterPick(changed);
@@ -1698,6 +1753,7 @@ function pickMusclePart(id) {
     if (!prGroup) return;
     const changed = prPart !== id;
     prPart = id;
+    prCardOpen = !!(id && MUSCLE_CARDS[id]);
     if (id) {
         const p = PR_PARTS.find(x => x.id === id);
         if (p) setMuscleView(p.v, true);
@@ -1711,11 +1767,13 @@ function pickMusclePart(id) {
 function resetPrPicker() {
     prGroup = null;
     prPart = null;
+    prCardOpen = false;
     const wrap = document.getElementById('pr-picker');
     if (!wrap) return;
     wrap.querySelectorAll('.chip-item.active').forEach(c => c.classList.remove('active'));
     prShowPartChips();
     prUpdateLayers();
+    prRenderCard();
     const card = document.getElementById('mf-card'); if (card) card.classList.remove('has-sel');
     const title = document.getElementById('mf-title'); if (title) title.classList.add('hidden');
     const hint = document.getElementById('mf-hint'); if (hint) hint.classList.remove('hidden');
@@ -4145,7 +4203,7 @@ async function openSettings() {
         <div class="set-sec">الدعم</div>
         <button type="button" class="set-row" onclick="openFeedback()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7.5" x2="12" y2="11"/><circle cx="12" cy="13.6" r=".6" fill="currentColor"/></svg></span><div class="set-t"><b>شكوى أو اقتراح</b><small>بتوصل للإدارة مباشرة</small></div>${chevL}</button>
         <div class="set-sec">عن التطبيق</div>
-        <div class="set-credit">صور الجسم: Z-Anatomy / BodyParts3D (c) The Database Center for Life Science، رخصة CC BY-SA 4.0. تم التعديل بواسطة LIFTR (إزالة الراس والعظم، تلوين، وتحويل لصور). <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">الرخصة</a></div>
+        <div class="set-credit">معلومات العضلات بصياغتنا من مصادر مفتوحة: OpenStax Anatomy &amp; Physiology 2e (CC BY)، وويكيبيديا (CC BY-SA)، وGray’s Anatomy 1918 (ملكية عامة)، والمصادر مكتوبة تحت كل كارت.<br>صور الجسم: Z-Anatomy / BodyParts3D (c) The Database Center for Life Science، رخصة CC BY-SA 4.0. تم التعديل بواسطة LIFTR (إزالة الراس والعظم، تلوين، وتحويل لصور). <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">الرخصة</a></div>
         <div class="set-sec">الحساب</div>
         <button type="button" class="set-row red" onclick="handleLogout()"><span class="set-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF1744" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span><div class="set-t"><b>تسجيل الخروج</b></div></button>`;
 }
