@@ -4528,3 +4528,11 @@ irKCJTM8rxYChkIPHAAAACHOAvpkcBNLMADgAAAAahwAAAAAojgAAAALo4AAAAAAAAA="); }
 @keyframes tabFromLeft { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
 @keyframes tabFromRight { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .animated-tab, .animated-tab.slide-from-left, .animated-tab.slide-from-right, .nav-link, .nav-link::before, .nav-icon { animation: none !important; transition: none !important; } }
+
+/* ---------- شاشة الرسائل/الإعدادات: الخلفية تمتد تحت الشريط السفلي (الشفاف) ---------- */
+/* قبل كده الصفحة اللي تحتها (الترتيب بالكارت الأحمر) كانت بتبان من ورا الشريط الشفاف */
+.dm-screen {
+    bottom: 0;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+}
