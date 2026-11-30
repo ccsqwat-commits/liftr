@@ -4130,3 +4130,22 @@ WHlQP10hFdzsfNx0GGFu0BDRoDQsnaOmvGbFcMSfQNbtNRIT3kOD1GHYq5gu0MjD/iWZtpHvVOZSS1sL
 e3WVKyeYvCzeVaqbEqfnc9br7ORs7bFUplyfmc979V7h+ms/HHvM+aKBEe0zyUumU9mG65E03zJtBdy+wnSLhBodrGQBSim1Art7kO5BPx+E6VZ4OmJLQf1h\
 OH1iT42Pt6AFsoSdO5N8qJmNGX9dbxyI6zkWjk5nS9fWxEj+QvOFbcSHbV4bWj148g1lEKH9+UDn12NITrl9pgJUO9ZgsMlshf8Aal/MICSYBP+DHnYxuDUd\
 irKCJTM8rxYChkIPHAAAACHOAvpkcBNLMADgAAAAahwAAAAAojgAAAALo4AAAAAAAAA="); }
+
+/* ---------- انتقال سلس بين خطوات تسجيل الرقم ---------- */
+.pr-progress .dot { position: relative; overflow: hidden; background: var(--bg-card-hover); }
+.pr-progress .dot.done, .pr-progress .dot.active { background: var(--bg-card-hover); }
+.pr-progress .dot::after { content: ""; position: absolute; inset: 0; background: var(--accent-red); border-radius: 2px; transform: scaleX(0); transform-origin: right center; transition: transform .5s cubic-bezier(.65,.05,.25,1), opacity .4s ease; }
+.pr-progress .dot.done::after { transform: scaleX(1); }
+.pr-progress .dot.active::after { transform: scaleX(1); opacity: .6; }
+.pr-progress .dot.done::after { opacity: 1; }
+.pr-step.pr-out-fwd { animation: prOutFwd .17s ease-in both; }
+.pr-step.pr-out-back { animation: prOutBack .17s ease-in both; }
+.pr-step.pr-in-fwd { animation: prInFwd .34s cubic-bezier(.2,.8,.2,1) both; }
+.pr-step.pr-in-back { animation: prInBack .34s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes prOutFwd { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes prOutBack { to { opacity: 0; transform: translateX(28px); } }
+@keyframes prInFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes prInBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.pr-t-in { animation: prTitleIn .35s ease both; }
+@keyframes prTitleIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pr-progress .dot::after, .pr-step, .pr-t-in { transition: none !important; animation: none !important; } }
