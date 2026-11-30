@@ -161,11 +161,18 @@ function showAuth() {
 }
 
 // كل اللي بيحصل بعد ما نتأكد إن فيه مستخدم
-async function enterApp() {
+let enterAppPromise = null;
+function enterApp() {
+    if (enterAppPromise) return enterAppPromise;
+    enterAppPromise = enterAppRun().finally(() => { enterAppPromise = null; });
+    return enterAppPromise;
+}
+
+async function enterAppRun() {
     showApp();
     try {
         await loadExerciseCatalogue();
-        renderExerciseCarousel('all');
+        renderExerciseCarousel('all', true);
         await Promise.all([loadProfile(), loadFeed(), loadChallenges()]);
         if (currentSelectedExerciseId) await loadLeaderboard(currentSelectedExerciseId);
         loadSuggestions();
@@ -193,7 +200,7 @@ function toggleAuthMode(e) {
     const signupFields = document.getElementById('signup-fields');
 
     if (isLoginMode) {
-        title.innerText = 'تسجيل الدخول';
+        title.innerText = 'أهلا بعودتك';
         submitBtn.innerText = 'دخول';
         switchMsg.innerText = 'ليس لديك حساب؟';
         switchLink.innerText = 'إنشاء حساب جديد';
@@ -235,11 +242,13 @@ async function handleForgotPassword(e) {
 function openResetModal() {
     const m = document.getElementById('reset-password-modal');
     if (m) m.classList.remove('hidden');
+    liftrBackPush('reset', cancelPasswordReset);
 }
 
 async function cancelPasswordReset() {
     recoveryMode = false;
     document.getElementById('reset-password-modal').classList.add('hidden');
+    liftrBackPop('reset');
     history.replaceState(null, '', appReturnUrl());
     await supabaseClient.auth.signOut();
     showAuth();
@@ -258,6 +267,7 @@ async function saveNewPassword(e) {
         if (error) throw error;
         recoveryMode = false;
         document.getElementById('reset-password-modal').classList.add('hidden');
+        liftrBackPop('reset');
         document.getElementById('reset-new-password').value = '';
         document.getElementById('reset-new-password2').value = '';
         history.replaceState(null, '', appReturnUrl());
@@ -374,6 +384,19 @@ async function handleLogout() {
 // ==========================================
 function switchTab(navId, tabId) {
     const tabs = ['tab-leaderboard', 'tab-feed', 'tab-record', 'tab-challenges', 'tab-profile', 'tab-admin'];
+    // اتجاه الانتقال حسب ترتيب الشريط السفلي
+    let prevId = null;
+    tabs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) prevId = id;
+    });
+    const prevIdx = tabs.indexOf(prevId);
+    const nextIdx = tabs.indexOf(tabId);
+    if (prevId === 'tab-admin' && tabId !== 'tab-admin') liftrBackPop('admin');
+    tabs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('slide-from-left', 'slide-from-right');
+    });
     tabs.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
@@ -383,7 +406,12 @@ function switchTab(navId, tabId) {
 
     if (tabId === 'tab-record' && prStep === 5) resetPrWizard();
     const targetTab = document.getElementById(tabId);
-    if (targetTab) targetTab.classList.remove('hidden');
+    if (targetTab) {
+        targetTab.classList.remove('hidden');
+        if (prevId && prevId !== tabId && prevIdx !== -1 && nextIdx !== -1 && tabId !== 'tab-admin' && prevId !== 'tab-admin') {
+            targetTab.classList.add(nextIdx > prevIdx ? 'slide-from-left' : 'slide-from-right');
+        }
+    }
 
     const targetNav = document.getElementById(navId);
     if (targetNav) targetNav.classList.add('active');
@@ -396,12 +424,20 @@ function switchTab(navId, tabId) {
 // 6. كتالوج التمارين (من الداتابيز)
 // ==========================================
 async function loadExerciseCatalogue() {
-    const { data, error } = await supabaseClient
+    let { data, error } = await supabaseClient
         .from('exercises')
-        .select('id, name, muscle_group, sort_order')
+        .select('id, name, muscle_group, muscle_part, sort_order')
         .order('sort_order', { ascending: true })
         .order('name', { ascending: true });
 
+    if (error) {
+        // عمود muscle_part لسه متضافش: نكمّل بالأعمدة العادية
+        ({ data, error } = await supabaseClient
+            .from('exercises')
+            .select('id, name, muscle_group, sort_order')
+            .order('sort_order', { ascending: true })
+            .order('name', { ascending: true }));
+    }
     if (error) throw error;
 
     exercisesCache = data || [];
@@ -432,7 +468,7 @@ function filterMuscleGroup(chipEl, category) {
     renderExerciseCarousel(category);
 }
 
-function renderExerciseCarousel(category) {
+function renderExerciseCarousel(category, skipLoad) {
     const container = document.getElementById('exercises-carousel-container');
     if (!container) return;
 
@@ -463,7 +499,7 @@ function renderExerciseCarousel(category) {
         container.appendChild(btn);
     });
 
-    if (currentSelectedExerciseId) {
+    if (currentSelectedExerciseId && !skipLoad) {
         loadLeaderboard(currentSelectedExerciseId);
     }
 }
@@ -874,10 +910,12 @@ function openAvatarLightbox(src) {
     if (!box || !img || !src) return;
     img.src = src;
     box.classList.remove('hidden');
+    liftrBackPush('lightbox', closeAvatarLightbox);
 }
 function closeAvatarLightbox() {
     const box = document.getElementById('avatar-lightbox');
     if (box) box.classList.add('hidden');
+    liftrBackPop('lightbox');
 }
 document.addEventListener('click', e => {
     const img = e.target && e.target.closest ? e.target.closest('#tab-profile .profile-avatar-lg img, #user-profile-body .profile-avatar-lg img') : null;
@@ -925,10 +963,12 @@ function openEditProfileModal() {
     }
 
     document.getElementById('edit-profile-modal').classList.remove('hidden');
+    liftrBackPush('edit-profile', closeEditProfileModal);
 }
 
 function closeEditProfileModal() {
     document.getElementById('edit-profile-modal').classList.add('hidden');
+    liftrBackPop('edit-profile');
 }
 
 async function saveProfileChanges(e) {
@@ -1615,6 +1655,10 @@ function prShowPartChips() {
 
 function prExMatches(ex) {
     if (!prGroup) return false;
+    if (prPart && exercisesCache.some(e => e.muscle_part)) {
+        // فلترة دقيقة: التمرين لازم يكون متعلّم بالجزء ده (التمارين اللي من غير جزء بتظهر تحت العضلة الكبيرة و"الكل" بس)
+        return String(ex.muscle_part || '').split(',').map(x => x.trim()).includes(prPart);
+    }
     return ex.muscle_group === prGroup;
 }
 
@@ -1687,7 +1731,7 @@ function buildPrExerciseGrid(animate) {
     const current = select ? select.value : '';
     if (!prGroup) { grid.innerHTML = ''; return; }
     const list = exercisesCache.filter(prExMatches);
-    if (list.length === 0) { grid.innerHTML = '<div class="search-note">مفيش تمارين في العضلة دي لسه.</div>'; return; }
+    if (list.length === 0) { grid.innerHTML = '<div class="search-note">سيتوفر قريبًا بإذن الله</div>'; return; }
     grid.classList.remove('swap');
     if (animate === true) { void grid.offsetWidth; grid.classList.add('swap'); }
     grid.innerHTML = list.map(ex => `
@@ -2129,6 +2173,7 @@ function onAvatarFilePicked(input) {
         const slider = document.getElementById('avatar-zoom');
         if (slider) slider.value = 1;
         document.getElementById('avatar-crop-modal').classList.remove('hidden');
+        liftrBackPush('avatar-crop', closeAvatarCrop);
         drawCrop();
         URL.revokeObjectURL(url);
     };
@@ -2190,6 +2235,7 @@ function setupAvatarCropEvents() {
 
 function closeAvatarCrop() {
     document.getElementById('avatar-crop-modal').classList.add('hidden');
+    liftrBackPop('avatar-crop');
     crop.img = null;
 }
 
@@ -2366,6 +2412,7 @@ async function openUserProfile(userId) {
     const modal = document.getElementById('user-profile-modal');
     const body = document.getElementById('user-profile-body');
     modal.classList.remove('hidden');
+    liftrBackPush('user-profile', closeUserProfile);
     body.innerHTML = '<div class="search-note">بيحمّل...</div>';
 
     try {
@@ -2443,13 +2490,32 @@ async function toggleVerified(userId, value) {
 
 function closeUserProfile() {
     document.getElementById('user-profile-modal').classList.add('hidden');
+    liftrBackPop('user-profile');
     viewedUserId = null;
     loadSuggestions();
+}
+
+function keepScrollPos(fn) {
+    const sc = [];
+    let el = document.getElementById('user-profile-body');
+    while (el) {
+        if (el.scrollTop > 0) sc.push([el, el.scrollTop]);
+        el = el.parentElement;
+    }
+    const wy = window.scrollY;
+    fn();
+    const restore = () => { sc.forEach(([e, t]) => { e.scrollTop = t; }); if (window.scrollY !== wy) window.scrollTo(0, wy); };
+    restore();
+    requestAnimationFrame(restore);
 }
 
 function renderFollowButton(status) {
     const area = document.getElementById('follow-btn-area');
     if (!area) return;
+    keepScrollPos(() => renderFollowButtonInner(area, status));
+}
+
+function renderFollowButtonInner(area, status) {
     if (status === 'accepted') {
         area.innerHTML = '<button class="btn-follow-toggle following" onclick="unfollowUser()">✓ بتتابعه (إلغاء المتابعة)</button>';
     } else if (status === 'pending') {
@@ -2503,6 +2569,7 @@ async function openFollowList(userId, kind) {
     const isFollowers = kind === 'followers';
     title.innerText = isFollowers ? 'المتابعون' : 'يتابع';
     modal.classList.remove('hidden');
+    liftrBackPush('follow-list', closeFollowList);
     body.innerHTML = '<div class="search-note">بيحمّل...</div>';
 
     try {
@@ -2549,6 +2616,7 @@ async function openFollowList(userId, kind) {
 
 function closeFollowList() {
     document.getElementById('follow-list-modal').classList.add('hidden');
+    liftrBackPop('follow-list');
 }
 
 function openFromFollowList(userId) {
@@ -2593,17 +2661,25 @@ async function fetchNotifications() {
             console.error('Likes Notif Error:', e);
         }
     }
-    return { requests: reqRes.data || [], reviews: recRes.data || [], likes: likeRows };
+    // توثيق الحساب (علامة الصح الزرقاء): إشعار مرة واحدة على كل جهاز
+    let verifiedNew = false;
+    try {
+        const vr = await supabaseClient.from('profiles').select('is_verified').eq('id', currentUser.id).maybeSingle();
+        verifiedNew = !!(vr.data && vr.data.is_verified) && !localStorage.getItem('liftr_verified_seen_' + currentUser.id);
+    } catch (e) {
+        console.error('Verified Notif Error:', e);
+    }
+    return { requests: reqRes.data || [], reviews: recRes.data || [], likes: likeRows, verifiedNew };
 }
 
 async function refreshBell() {
     if (!currentUser) return;
     try {
-        const { requests, reviews, likes } = await fetchNotifications();
+        const { requests, reviews, likes, verifiedNew } = await fetchNotifications();
         const seen = Number(localStorage.getItem(seenKey()) || 0);
         const newReviews = reviews.filter(r => new Date(r.reviewed_at).getTime() > seen).length;
         const newLikes = likes.filter(l => new Date(l.created_at).getTime() > seen).length;
-        setCountBadge('bell-dot', requests.length + newReviews + newLikes, true);
+        setCountBadge('bell-dot', requests.length + newReviews + newLikes + (verifiedNew ? 1 : 0), true);
         refreshAdminBadge();
     } catch (err) {
         console.error('Bell Error:', err);
@@ -2626,12 +2702,23 @@ async function openNotifications() {
     const modal = document.getElementById('notif-modal');
     const list = document.getElementById('notif-list');
     modal.classList.remove('hidden');
+    liftrBackPush('notif', closeNotifications);
     list.innerHTML = '<div class="search-note">بيحمّل...</div>';
     try {
-        const { requests, reviews, likes } = await fetchNotifications();
+        const { requests, reviews, likes, verifiedNew } = await fetchNotifications();
         localStorage.setItem(seenKey(), String(Date.now()));
+        if (verifiedNew) localStorage.setItem('liftr_verified_seen_' + currentUser.id, '1');
 
         let html = '';
+        if (verifiedNew) {
+            html += `
+                <div class="list-card notif-item">
+                    <div class="user-meta">
+                        <h4>تم توثيق حسابك ✓</h4>
+                        <p>حسابك دلوقتي عليه علامة التوثيق الزرقاء</p>
+                    </div>
+                </div>`;
+        }
         requests.forEach(r => {
             const p = r.profiles || {};
             html += `
@@ -2685,6 +2772,7 @@ async function openNotifications() {
 
 function closeNotifications() {
     document.getElementById('notif-modal').classList.add('hidden');
+    liftrBackPop('notif');
 }
 
 async function respondFollow(followerId, accept) {
@@ -2769,6 +2857,7 @@ function updateAdminUI() {
 
 function openAdminTab() {
     if (userProfile.role !== 'admin') return;
+    liftrBackPush('admin', closeAdminTab);
     switchTab('nav-profile', 'tab-admin');
     loadAdminQueue();
 }
@@ -2861,11 +2950,13 @@ function openFeedback() {
     setFeedbackKind('suggestion');
     updateFeedbackCount();
     document.getElementById('fb-modal').classList.remove('hidden');
+    liftrBackPush('fb', closeFeedback);
     setTimeout(() => { const t = document.getElementById('fb-text'); if (t) t.focus(); }, 50);
 }
 
 function closeFeedback() {
     document.getElementById('fb-modal').classList.add('hidden');
+    liftrBackPop('fb');
 }
 
 function setFeedbackKind(kind) {
@@ -2962,6 +3053,177 @@ let dmRenderKey = '';
 let dmLastRaw = [];
 let dmSearchTimer = null;
 let dmBusy = false;
+let dmRx = {};
+let dmRxSig = '';
+// حذف الرسايل زي واتساب: مدة "حذف للجميع" بالساعات. لو غيّرت الرقم ده، غيّر كمان '48 hours' في ملف الـ SQL.
+const DM_DELETE_WINDOW_H = 48;
+let dmHiddenIds = {};   // رسايل متحذوفة "لدي" (مفتاحها message_id كنص)
+let dmDelCols = true;   // هل عمود deleted_for_everyone_at موجود؟ (false لو الـ SQL لسه ما اتشغلش)
+
+// ==========================================
+// الرد على رسالة معينة زي واتساب (اسحب الرسالة، أو حددها واضغط سهم الرد)
+// يحتاج عمود reply_to_id في جدول dm_messages (ملف الـ SQL)
+// ==========================================
+let dmReplyCols = true;  // هل عمود reply_to_id موجود؟ (false لو الـ SQL لسه ما اتشغلش)
+let dmReply = null;      // { id, peer, name, snippet }
+const DM_REPLY_ICO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
+
+function dmSnippet(o) {
+    if (!o) return 'رسالة';
+    if (o.deleted_for_everyone_at) return '🚫 تم حذف هذه الرسالة';
+    if (o.voice_path) return '🎤 رسالة صوتية' + (Number(o.voice_secs) ? ' ' + dmFmtDur(Number(o.voice_secs)) : '');
+    const t = String(o.body || '').replace(/\s+/g, ' ').trim();
+    return t.length > 80 ? t.slice(0, 80) + '…' : t;
+}
+
+function dmReplyName(o) {
+    if (currentUser && o.sender_id === currentUser.id) return 'أنت';
+    return (dmPeer && dmPeer.full_name) || 'اللاعب';
+}
+
+function dmQuoteHtml(m) {
+    if (!dmReplyCols || !m.reply_to_id) return '';
+    const o = (dmLastRaw || []).find(x => String(x.id) === String(m.reply_to_id));
+    if (!o) return '<div class="dm-q old" data-qid="' + escapeHtml(m.reply_to_id) + '"><span>رسالة سابقة</span></div>';
+    const mine = currentUser && o.sender_id === currentUser.id;
+    return '<div class="dm-q' + (mine ? ' mine' : '') + '" data-qid="' + escapeHtml(o.id) + '"><b>' + escapeHtml(dmReplyName(o)) + '</b><span>' + escapeHtml(dmSnippet(o)) + '</span></div>';
+}
+
+function dmReplyRender() {
+    let bar = dmEl('dm-replybar');
+    const comp = dmEl('dm-composer');
+    if (!dmReply || !dmPeer || dmReply.peer !== dmPeer.id || !comp || !dmEl('dm-input')) {
+        if (bar) bar.remove();
+        if (dmReply && (!dmPeer || dmReply.peer !== dmPeer.id)) dmReply = null;
+        return;
+    }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'dm-replybar';
+        bar.className = 'dm-replybar';
+        comp.parentNode.insertBefore(bar, comp);
+    }
+    bar.innerHTML = '<div class="rb-t"><b>' + escapeHtml(dmReply.name) + '</b><span>' + escapeHtml(dmReply.snippet) + '</span></div>' +
+        '<button type="button" class="rb-x" aria-label="إلغاء الرد" onclick="dmReplyCancel()">' + DM_ICO.close + '</button>';
+}
+
+function dmReplyCancel() {
+    dmReply = null;
+    const bar = dmEl('dm-replybar');
+    if (bar) bar.remove();
+}
+
+function dmReplyTo(mid) {
+    if (!dmPeer || !dmEl('dm-input')) return;
+    if (!dmReplyCols) { showToast('الرد لسه محتاج ملف الـ SQL', 'info'); return; }
+    const o = (dmLastRaw || []).find(x => String(x.id) === String(mid));
+    if (!o || o.deleted_for_everyone_at) return;
+    dmReply = { id: o.id, peer: dmPeer.id, name: dmReplyName(o), snippet: dmSnippet(o) };
+    dmReplyRender();
+    const inp = dmEl('dm-input');
+    if (inp) { try { inp.focus(); } catch (e) { /* خلاص */ } }
+}
+
+function dmReplyFromSel() {
+    const k = Object.keys(dmSel)[0];
+    if (dmSelCount() !== 1 || !k) return;
+    dmSelReset();
+    dmReplyTo(k);
+}
+
+// إدخال الرسالة (نص أو صوت) مع الرد لو موجود. لو العمود مش موجود بنبعت من غيره.
+async function dmInsertMsg(payload) {
+    const p = Object.assign({}, payload);
+    if (dmReplyCols && dmReply && dmPeer && dmReply.peer === p.recipient_id) p.reply_to_id = dmReply.id;
+    let res = await supabaseClient.from('dm_messages').insert(p);
+    if (res.error && p.reply_to_id && String(res.error.message || '').indexOf('reply_to_id') !== -1) {
+        dmReplyCols = false;
+        delete p.reply_to_id;
+        res = await supabaseClient.from('dm_messages').insert(p);
+    }
+    if (!res.error) dmReplyCancel();
+    return res;
+}
+
+// السحب + الضغط على الاقتباس
+function dmSwipeBind(box) {
+    if (box.dataset.swBound) return;
+    box.dataset.swBound = '1';
+    const MAXD = 44, TRIG = 34;
+    let b = null, sx = 0, sy = 0, dx = 0, active = false, dead = false, lastSwipe = 0, icon = null;
+    // السحب جوه الشات ما يبدّلش التابات
+    box.addEventListener('touchstart', ev => { if (ev.target.closest && ev.target.closest('.dm-b')) ev.stopPropagation(); }, { passive: true });
+    const reset = animate => {
+        if (b) {
+            const el = b, ic = icon;
+            el.style.transition = animate ? 'transform .18s ease-out' : 'none';
+            el.style.transform = '';
+            setTimeout(() => { el.style.transition = ''; if (ic && ic.parentNode) ic.remove(); }, 200);
+        }
+        b = null; icon = null; active = false; dx = 0;
+    };
+    box.addEventListener('pointerdown', ev => {
+        reset(false);
+        dead = false;
+        if (ev.button > 0 || dmSelCount()) { dead = true; return; }
+        const t = ev.target.closest('.dm-b[data-mid]');
+        if (!t || ev.target.closest('.dm-rx-c') || ev.target.closest('.dm-q')) { dead = true; return; }
+        b = t; sx = ev.clientX; sy = ev.clientY; dx = 0; active = false;
+    });
+    box.addEventListener('pointermove', ev => {
+        if (!b || dead) return;
+        const mx = ev.clientX - sx, my = ev.clientY - sy;
+        if (!active) {
+            if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { dead = true; b = null; return; }
+            if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.5) {
+                active = true;
+                icon = document.createElement('i');
+                icon.className = 'dm-swipe-ic';
+                icon.innerHTML = DM_REPLY_ICO;
+                b.style.transition = 'none';
+                b.style.transform = 'translateX(0.01px)';
+                b.appendChild(icon);
+            } else return;
+        }
+        // البابل بيتحرك ناحية اتجاه السحب، والسهم بيظهر في المساحة اللي اتفتحت
+        dx = Math.max(-MAXD, Math.min(MAXD, mx));
+        b.style.transform = 'translateX(' + dx + 'px)';
+        if (icon) {
+            icon.classList.toggle('l', dx > 0);
+            icon.classList.toggle('r', dx < 0);
+            icon.classList.toggle('go', Math.abs(dx) >= TRIG);
+        }
+    });
+    const end = ev => {
+        if (!b) return;
+        const fire = active && Math.abs(dx) >= TRIG && ev.type === 'pointerup';
+        const mid = b.dataset.mid;
+        if (active) lastSwipe = Date.now();
+        reset(true);
+        if (fire) {
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* خلاص */ }
+            dmReplyTo(mid);
+        }
+    };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    // منع الضغطة اللي بعد السحب (مثلا زرار تشغيل الصوت)
+    box.addEventListener('click', ev => {
+        if (Date.now() - lastSwipe < 350) { ev.stopPropagation(); ev.preventDefault(); }
+    }, true);
+    // ضغطة على الاقتباس: روح للرسالة الأصلية
+    box.addEventListener('click', ev => {
+        const q = ev.target.closest('.dm-q[data-qid]');
+        if (!q || dmSelCount()) return;
+        const target = Array.prototype.find.call(box.querySelectorAll('.dm-b[data-mid]'), x => x.dataset.mid === q.dataset.qid);
+        if (!target) { showToast('الرسالة الأصلية قديمة ومش ظاهرة', 'info'); return; }
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.classList.remove('dm-flash');
+        void target.offsetWidth;
+        target.classList.add('dm-flash');
+        setTimeout(() => target.classList.remove('dm-flash'), 1500);
+    });
+}
 
 function dmEl(id) { return document.getElementById(id); }
 function dmTs(iso) { return iso ? new Date(iso).getTime() : 0; }
@@ -2998,7 +3260,10 @@ function dmChevron() {
 
 function dmShowScreen() {
     const s = dmEl('dm-screen');
-    if (s) s.classList.remove('hidden');
+    if (s) {
+        s.classList.remove('hidden');
+        liftrBackPush('dm-screen', closeMessages);
+    }
 }
 
 function closeMessages() {
@@ -3011,6 +3276,10 @@ function closeMessages() {
     dmPeer = null;
     const menu = dmEl('dm-menu');
     if (menu) menu.classList.add('hidden');
+    dmDelCloseSheet();
+    dmSelReset();
+    liftrBackPop('dm-chat');
+    liftrBackPop('dm-screen');
 }
 
 function toggleMessages() {
@@ -3030,6 +3299,8 @@ function renderDmList() {
     dmCancelRecording();
     dmStopPlayer();
     dmView = 'list';
+    dmSelReset();
+    liftrBackPop('dm-chat');
     dmPeer = null;
     stopDmChatPoll();
     const body = dmEl('dm-body');
@@ -3044,14 +3315,28 @@ function renderDmList() {
 function dmRow(p, last, unread, meId, isBlocked) {
     const name = p.full_name || 'عضو';
     const mine = last && last.sender_id === meId;
+    const lastTxt = last
+        ? (last.deleted_for_everyone_at
+            ? (mine ? '🚫 انت حذفت الرسالة دي' : '🚫 تم حذف هذه الرسالة')
+            : (last.voice_path ? '🎤 رسالة صوتية' : escapeHtml(last.body)))
+        : '';
     return `
         <button type="button" class="dm-row${unread ? ' unread' : ''}${isBlocked ? ' blocked' : ''}" onclick="openChat('${escapeHtml(p.id)}')">
             <div class="dm-av">${avatarInner(p.avatar_url, name)}</div>
             <div class="dm-t">
                 <div class="dm-n"><span>${escapeHtml(name)}${vBadge(p)}</span>${last ? `<small>${escapeHtml(dmShort(last.created_at))}</small>` : ''}</div>
-                <div class="dm-m"><span>${last ? (mine ? 'انت: ' : '') + (last.voice_path ? '🎤 رسالة صوتية' : escapeHtml(last.body)) : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
+                <div class="dm-m"><span>${last ? (last.deleted_for_everyone_at ? '' : (mine ? 'انت: ' : '')) + lastTxt : escapeHtml(p.gym_name || '')}</span>${isBlocked ? '<i class="dm-blk">محظور</i>' : (unread ? `<i class="dm-badge">${unread > 9 ? '9+' : unread}</i>` : '')}</div>
             </div>
         </button>`;
+}
+
+function dmMsgCols() {
+    return 'id,sender_id,recipient_id,body,created_at,voice_path,voice_secs' + (dmDelCols ? ',deleted_for_everyone_at' : '') + (dmReplyCols ? ',reply_to_id' : '');
+}
+
+function dmStoreHidden(rows) {
+    dmHiddenIds = {};
+    (rows || []).forEach(h => { dmHiddenIds[String(h.message_id)] = true; });
 }
 
 async function loadDmList() {
@@ -3059,13 +3344,19 @@ async function loadDmList() {
     if (!box) return;
     const me = currentUser.id;
     try {
-        const [msgRes, stRes, blkRes] = await Promise.all([
-            supabaseClient.from('dm_messages').select('id,sender_id,recipient_id,body,created_at,voice_path,voice_secs')
+        const [msgRes, stRes, blkRes, hidRes] = await Promise.all([
+            supabaseClient.from('dm_messages').select(dmMsgCols())
                 .order('created_at', { ascending: false }).limit(300),
             supabaseClient.from('dm_state').select('other_id,read_at,hidden_at').eq('user_id', me),
-            supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me)
+            supabaseClient.from('dm_blocks').select('blocked_id').eq('blocker_id', me),
+            supabaseClient.from('dm_hidden_messages').select('message_id').eq('user_id', me).limit(2000)
         ]);
-        if (msgRes.error) throw msgRes.error;
+        if (msgRes.error) {
+            if (dmReplyCols && String(msgRes.error.message || '').indexOf('reply_to_id') !== -1) { dmReplyCols = false; return loadDmList(); }
+            if (dmDelCols && String(msgRes.error.message || '').indexOf('deleted_for_everyone_at') !== -1) { dmDelCols = false; return loadDmList(); }
+            throw msgRes.error;
+        }
+        if (!hidRes.error) dmStoreHidden(hidRes.data); // لو الجدول لسه ما اتعملش (الـ SQL ما اتشغلش) بنكمل من غيره
         if (dmView !== 'list') return;
         const st = {};
         (stRes.data || []).forEach(s => { st[s.other_id] = s; });
@@ -3073,6 +3364,7 @@ async function loadDmList() {
         const convos = {};
         const order = [];
         (msgRes.data || []).forEach(m => {
+            if (dmHiddenIds[String(m.id)]) return; // متحذوفة "لدي"
             const other = m.sender_id === me ? m.recipient_id : m.sender_id;
             const s = st[other];
             if (s && s.hidden_at && dmTs(m.created_at) <= dmTs(s.hidden_at)) return;
@@ -3129,7 +3421,11 @@ async function openChat(userId) {
     dmCancelRecording();
     dmStopPlayer();
     dmView = 'chat';
+    liftrBackPush('dm-chat', renderDmList);
     dmRenderKey = '';
+    dmRx = {};
+    dmSelReset();
+    dmRxClosePicker();
     dmLastRaw = [];
     dmHiddenAt = 0;
     dmReadAt = 0;
@@ -3137,11 +3433,13 @@ async function openChat(userId) {
     const body = dmEl('dm-body');
     body.innerHTML = '<div class="search-note">بيحمّل...</div>';
     try {
-        const [pRes, stRes, status] = await Promise.all([
+        const [pRes, stRes, status, hidRes] = await Promise.all([
             supabaseClient.from('profiles').select('id,full_name,avatar_url,is_verified,gym_name').eq('id', userId).maybeSingle(),
             supabaseClient.from('dm_state').select('read_at,hidden_at').eq('user_id', currentUser.id).eq('other_id', userId).maybeSingle(),
-            supabaseClient.rpc('dm_chat_status', { p_other: userId })
+            supabaseClient.rpc('dm_chat_status', { p_other: userId }),
+            supabaseClient.from('dm_hidden_messages').select('message_id').eq('user_id', currentUser.id).limit(2000)
         ]);
+        if (!hidRes.error) dmStoreHidden(hidRes.data);
         if (pRes.error) throw pRes.error;
         if (!pRes.data) throw new Error('اللاعب مش موجود');
         if (dmView !== 'chat') return;
@@ -3161,6 +3459,12 @@ async function openChat(userId) {
                     <button type="button" class="r" onclick="openDmReport()">إبلاغ عن اللاعب</button>
                     <button type="button" class="r" onclick="dmDeleteConversation()">مسح المحادثة</button>
                 </div>
+            </div>
+            <div id="dm-selbar" class="dm-head dm-selbar hidden">
+                <button type="button" class="dm-icon-btn" aria-label="إلغاء التحديد" onclick="dmSelReset()">${DM_ICO.close}</button>
+                <span id="dm-sel-n" class="dm-sel-n">0</span>
+                <button type="button" id="dm-sel-reply" class="dm-icon-btn hidden" aria-label="رد" onclick="dmReplyFromSel()">${DM_REPLY_ICO}</button>
+                <button type="button" class="dm-icon-btn dm-sel-del" aria-label="حذف" onclick="dmAskDelete()">${DM_ICO.trashBig}</button>
             </div>
             <div id="dm-msgs" class="dm-msgs"></div>
             <div id="dm-composer" class="dm-composer"></div>`;
@@ -3183,6 +3487,8 @@ const DM_ICO = {
     mic: '<svg class="ic-mic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     send: '<svg class="ic-send" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>',
     trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    close: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    trashBig: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
     lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     up: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
     chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>'
@@ -3356,7 +3662,7 @@ async function dmSendVoice(blob, secs, peerId) {
     try {
         const up = await supabaseClient.storage.from('dm-voice').upload(path, blob, { contentType: blob.type, cacheControl: '3600', upsert: false });
         if (up.error) throw up.error;
-        const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: peerId, body: '', voice_path: path, voice_secs: secs });
+        const { error } = await dmInsertMsg({ recipient_id: peerId, body: '', voice_path: path, voice_secs: secs });
         if (error) {
             try { await supabaseClient.storage.from('dm-voice').remove([path]); } catch (e) { /* خلاص */ }
             throw error;
@@ -3382,9 +3688,17 @@ async function dmSendVoice(blob, secs, peerId) {
 
 function dmVoiceBubble(m, me) {
     const secs = Number(m.voice_secs) || 0;
-    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-secs="${secs}">
-        <div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoice('${escapeHtml(m.id)}','${escapeHtml(m.voice_path)}',${secs})">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
-        <small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+    return `<div class="dm-b voice ${m.sender_id === me ? 'me' : 'th'}" data-vid="${escapeHtml(m.id)}" data-mid="${escapeHtml(m.id)}" data-secs="${secs}" data-path="${escapeHtml(m.voice_path)}">
+        ${dmQuoteHtml(m)}<div class="vr"><button type="button" class="vp" aria-label="تشغيل" onclick="dmPlayVoiceBtn(this)">${DM_ICO.play}</button><div class="vt"><i></i></div><span class="vd">${dmFmtDur(secs)}</span></div>
+        <small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
+}
+
+// مسار الصوت بنقراه من data-path بدل ما نحشره جوه onclick
+// (كده مفيش طريقة حد يبعت "مسار" فيه كود يتنفذ عند اللي يستقبله)
+function dmPlayVoiceBtn(btn) {
+    const box = btn && btn.closest ? btn.closest('.dm-b') : null;
+    if (!box) return;
+    dmPlayVoice(box.dataset.vid, box.dataset.path, Number(box.dataset.secs) || 0);
 }
 
 function dmSyncPlayerUI() {
@@ -3487,14 +3801,21 @@ async function refreshChat(first) {
     const peer = dmPeer.id;
     try {
         const { data, error } = await supabaseClient.from('dm_messages')
-            .select('id,sender_id,recipient_id,body,created_at,voice_path,voice_secs')
+            .select(dmMsgCols())
             .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
             .order('created_at', { ascending: false }).limit(200);
-        if (error) throw error;
+        if (error) {
+            if (dmReplyCols && String(error.message || '').indexOf('reply_to_id') !== -1) { dmReplyCols = false; return refreshChat(first); }
+            if (dmDelCols && String(error.message || '').indexOf('deleted_for_everyone_at') !== -1) { dmDelCols = false; return refreshChat(first); }
+            throw error;
+        }
         if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
         dmLastRaw = data || [];
-        const msgs = dmLastRaw.filter(m => dmTs(m.created_at) > dmHiddenAt).reverse();
-        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+        const msgs = dmLastRaw.filter(m => dmTs(m.created_at) > dmHiddenAt && !dmHiddenIds[String(m.id)]).reverse();
+        await dmLoadReactions(msgs);
+        if (!dmPeer || dmPeer.id !== peer || dmView !== 'chat') return;
+        const delSig = msgs.map(m => (m.deleted_for_everyone_at ? '1' : '0')).join('');
+        const key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '') + ':' + dmRxSig + ':' + delSig + ':' + Object.keys(dmHiddenIds).length;
         const box = dmEl('dm-msgs');
         if (box && key !== dmRenderKey) {
             const nearBottom = first || (box.scrollHeight - box.scrollTop - box.clientHeight < 90);
@@ -3505,13 +3826,22 @@ async function refreshChat(first) {
             msgs.forEach(m => {
                 const day = dmDayLabel(m.created_at);
                 if (day !== lastDay) { html += `<div class="dm-day">${escapeHtml(day)}</div>`; lastDay = day; }
+                if (m.deleted_for_everyone_at) {
+                    const mineDel = m.sender_id === me;
+                    html += `<div class="dm-b del ${mineDel ? 'me' : 'th'}"><span class="dm-del-t">${mineDel ? '🚫 انت حذفت الرسالة دي' : '🚫 تم حذف هذه الرسالة'}</span><small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+                    return;
+                }
                 html += m.voice_path ? dmVoiceBubble(m, me)
-                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}">${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small></div>`;
+                    : `<div class="dm-b ${m.sender_id === me ? 'me' : 'th'}" data-mid="${escapeHtml(m.id)}">${dmQuoteHtml(m)}${escapeHtml(m.body)}<small>${escapeHtml(dmTime(m.created_at))}</small>${dmRxChips(m.id)}</div>`;
             });
             box.innerHTML = html;
+            dmRxBind(box);
+            dmSwipeBind(box);
             dmSyncPlayerUI();
             if (nearBottom) box.scrollTop = box.scrollHeight;
         }
+        dmSelApply(msgs);
+        dmReplyRender();
         const latestIn = msgs.filter(m => m.recipient_id === me).reduce((a, m) => Math.max(a, dmTs(m.created_at)), 0);
         if (latestIn > dmReadAt) {
             const { error: e2 } = await supabaseClient.from('dm_state').upsert(
@@ -3535,7 +3865,7 @@ async function sendDm() {
     dmBusy = true;
     if (btn) btn.disabled = true;
     try {
-        const { error } = await supabaseClient.from('dm_messages').insert({ recipient_id: dmPeer.id, body: text });
+        const { error } = await dmInsertMsg({ recipient_id: dmPeer.id, body: text });
         if (error) throw error;
         inp.value = '';
         dmInputChanged();
@@ -3616,10 +3946,12 @@ function openDmReport() {
     dmEl('dm-report-text').value = '';
     dmEl('dm-report-count').innerText = '0 / 300';
     dmEl('dm-report-modal').classList.remove('hidden');
+    liftrBackPush('dm-report', closeDmReport);
 }
 
 function closeDmReport() {
     dmEl('dm-report-modal').classList.add('hidden');
+    liftrBackPop('dm-report');
 }
 
 async function submitDmReport() {
@@ -3746,6 +4078,8 @@ function stopDmBadge() {
 function closeSettings() {
     const s = dmEl('settings-screen');
     if (s) s.classList.add('hidden');
+    liftrBackPop('settings-blocked');
+    liftrBackPop('settings');
 }
 
 function settingsHead(title, backFn) {
@@ -3758,6 +4092,7 @@ async function openSettings() {
     const s = dmEl('settings-screen');
     if (!s) return;
     s.classList.remove('hidden');
+    liftrBackPush('settings', closeSettings);
     let policy = 'everyone';
     let pol = null;
     try {
@@ -3802,6 +4137,7 @@ async function setDmPolicy(v) {
 }
 
 async function openBlockedList() {
+    liftrBackPush('settings-blocked', openSettings);
     const s = dmEl('settings-screen');
     const body = s.querySelector('.set-body');
     body.innerHTML = settingsHead('اللاعبين المحظورين', 'openSettings()') + '<div class="search-note">بيحمّل...</div>';
@@ -3912,4 +4248,496 @@ async function markReportDone(id) {
     } catch (err) {
         showToast('مش قادر أحفظ: ' + err.message, 'error');
     }
+}
+
+// ==========================================
+// التنقل بالسحب (Swipe) بين تابات الشريط السفلي
+// ==========================================
+(function initSwipeTabs() {
+    const order = [
+        ['nav-rank', 'tab-leaderboard'],
+        ['nav-feed', 'tab-feed'],
+        ['nav-challenges', 'tab-challenges'],
+        ['nav-profile', 'tab-profile']
+    ];
+    const MIN_DIST = 70;      // أقل مسافة أفقية بالبكسل
+    const MAX_ANGLE_RATIO = 0.6; // الحركة الرأسية لازم تبقى أقل من 60% من الأفقية
+    let sx = 0, sy = 0, st = 0, tracking = false;
+
+    function currentIndex() {
+        for (let i = 0; i < order.length; i++) {
+            const el = document.getElementById(order[i][1]);
+            if (el && !el.classList.contains('hidden')) return i;
+        }
+        return -1;
+    }
+
+    function inHorizontalScroller(node) {
+        while (node && node !== document.body && node.nodeType === 1) {
+            if (node.scrollWidth > node.clientWidth + 2) {
+                const ox = getComputedStyle(node).overflowX;
+                if (ox === 'auto' || ox === 'scroll') return true;
+            }
+            node = node.parentElement;
+        }
+        return false;
+    }
+
+    function blocked(target) {
+        if (!target || !target.closest) return true;
+        if (target.closest('input, textarea, select, video, audio, canvas, button.nav-fab-btn, .app-navbar, [contenteditable="true"]')) return true;
+        if (document.querySelector('.modal-overlay:not(.hidden)')) return true;
+        if (inHorizontalScroller(target)) return true;
+        return false;
+    }
+
+    document.addEventListener('touchstart', function (e) {
+        tracking = false;
+        if (e.touches.length !== 1) return;
+        if (currentIndex() === -1) return;
+        if (blocked(e.target)) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        st = Date.now();
+        tracking = true;
+    }, { passive: true });
+
+    document.addEventListener('touchend', function (e) {
+        if (!tracking) return;
+        tracking = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx;
+        const dy = t.clientY - sy;
+        if (Math.abs(dx) < MIN_DIST) return;
+        if (Math.abs(dy) > Math.abs(dx) * MAX_ANGLE_RATIO) return;
+        if (Date.now() - st > 800) return;
+        const i = currentIndex();
+        if (i === -1) return;
+        // سحب يمين = التاب اللي بعده، سحب شمال = اللي قبله
+        const next = dx > 0 ? i + 1 : i - 1;
+        if (next < 0 || next >= order.length) return;
+        switchTab(order[next][0], order[next][1]);
+        window.scrollTo(0, 0);
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function () { tracking = false; }, { passive: true });
+})();
+
+
+// ==========================================
+// زرار الرجوع بتاع التليفون (History API):
+// أي نافذة/شات/شاشة بتتفتح بنسجّلها كخطوة في سجل المتصفح،
+// فزرار الرجوع يقفل اللي فوق بس، وما يطلّعكش برة التطبيق
+// إلا لما ميبقاش فيه حاجة مفتوحة.
+// ==========================================
+const liftrBackStack = [];      // النوافذ المفتوحة بالترتيب (آخر عنصر هو اللي فوق)
+let liftrBackSentinel = false;  // هل فيه خطوة بتاعتنا لسه موجودة في السجل
+let liftrBackIgnorePop = false; // popstate جاي من history.back() بتاعنا، نتجاهله
+let liftrBackPending = false;   // فيه history.back() مجدول (قفلة من زرار داخل التطبيق)
+
+function liftrBackPush(id, closeFn) {
+    // نفس النافذة متسجلش مرتين
+    for (let i = 0; i < liftrBackStack.length; i++) {
+        if (liftrBackStack[i].id === id) { liftrBackStack[i].close = closeFn; return; }
+    }
+    if (liftrBackStack.length === 0 && !liftrBackSentinel) {
+        // أول نافذة: نضيف خطوة واحدة في السجل تكفي كل النوافذ اللي فوق بعضها
+        try { history.pushState({ liftrLayer: true }, ''); liftrBackSentinel = true; } catch (e) {}
+    }
+    liftrBackStack.push({ id: id, close: closeFn });
+}
+
+function liftrBackPop(id) {
+    for (let i = liftrBackStack.length - 1; i >= 0; i--) {
+        if (liftrBackStack[i].id === id) { liftrBackStack.splice(i, 1); break; }
+    }
+    if (liftrBackStack.length === 0 && liftrBackSentinel && !liftrBackPending) {
+        // كل النوافذ اتقفلت من زرار داخل التطبيق: نشيل الخطوة اللي ضفناها من السجل.
+        // مؤجلة شوية عشان لو نافذة تانية هتتفتح فورًا (زي فتح شات من بروفايل) تلغيها.
+        liftrBackPending = true;
+        setTimeout(function () {
+            liftrBackPending = false;
+            if (liftrBackStack.length === 0 && liftrBackSentinel) {
+                liftrBackSentinel = false;
+                liftrBackIgnorePop = true;
+                try { history.back(); } catch (e) { liftrBackIgnorePop = false; }
+            }
+        }, 0);
+    }
+}
+
+window.addEventListener('popstate', function () {
+    if (liftrBackIgnorePop) { liftrBackIgnorePop = false; return; }
+    if (!liftrBackSentinel) return;
+    liftrBackSentinel = false;
+    const top = liftrBackStack.pop();
+    if (!top) return; // القفلة حصلت من جوه التطبيق قبل كده
+    try { top.close(); } catch (e) { console.error('Back close error:', e); }
+    if (liftrBackStack.length > 0) {
+        // لسه فيه نوافذ مفتوحة تحت: نرجّع الخطوة عشان الرجوع يفضل يقفلها
+        try { history.pushState({ liftrLayer: true }, ''); liftrBackSentinel = true; } catch (e) {}
+    }
+});
+
+// ==========================================
+// ريأكشنات على رسايل الشات (اضغط مطوّلاً على الرسالة، أو كليك يمين / دبل كليك على الكمبيوتر)
+// ==========================================
+const DM_RX_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '🙏'];
+const DM_RX_ALL = [
+    ['😀', '😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😛😜🤪😎🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🤗🤔🤭🤫🙄😬😴🤤😷🤒🤕🤢🤮🤧😵🤠🥴😈💀☠️🤡👻👽🤖💩'],
+    ['👍', '👍👎👌✌️🤞🤟🤘🤙👈👉👆👇☝️✋🤚🖐️👋🤝🙏👏🙌👐🤲💪🦾✍️💅🫶🫡🫰'],
+    ['❤️', '❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝💯💢💥💫💦💨🔥✨⭐🌟🎉🎊🎁🏆🥇🥈🥉🏅🎯'],
+    ['🏋️', '🏋️🤸🏃🚴🏊🥊🥋⚽🏀🏈🎾🏐🍗🥩🥚🍌🍎🥤💊🩸⏱️📈📉🚀👑💎🦁🐺🦅🐻🐯'],
+    ['🌍', '🌍🌙☀️⛅🌧️⚡❄️🌈🍕🍔🍟🌭🍿🍩🍫☕🍵🎵🎶🎮📱💻📸🎬🚗✈️🏠💰🔔✅❌⚠️❓❗']
+];
+const DM_RX_ALL_PARSED = DM_RX_ALL.map(c => {
+    let list;
+    try { list = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(c[1]), x => x.segment); }
+    catch (e) { list = Array.from(c[1]); }
+    return [c[0], list];
+});
+let dmRxTimer = null;
+let dmRxPickMid = null;
+let dmRxPickAt = 0;
+
+async function dmLoadReactions(msgs) {
+    try {
+        const ids = msgs.map(m => m.id);
+        if (!ids.length) { dmRx = {}; dmRxSig = ''; return; }
+        const chunks = [];
+        for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80));
+        const results = await Promise.all(chunks.map(c =>
+            supabaseClient.from('message_reactions').select('message_id,user_id,emoji').in('message_id', c)));
+        const map = {};
+        const sig = [];
+        for (const r of results) {
+            if (r.error) return; // الجدول لسه ما اتعملش أو في مشكلة: سيب اللي معروض زي ما هو
+            (r.data || []).forEach(x => {
+                (map[x.message_id] = map[x.message_id] || []).push({ user_id: x.user_id, emoji: x.emoji });
+                sig.push(x.message_id + x.user_id + x.emoji);
+            });
+        }
+        dmRx = map;
+        dmRxSig = sig.sort().join('|');
+    } catch (e) { /* تجاهل */ }
+}
+
+function dmRxChips(mid) {
+    const list = dmRx[mid];
+    if (!list || !list.length) return '';
+    const me = currentUser && currentUser.id;
+    const groups = {};
+    list.forEach(r => {
+        const g = groups[r.emoji] || (groups[r.emoji] = { n: 0, mine: false });
+        g.n++;
+        if (r.user_id === me) g.mine = true;
+    });
+    return '<div class="dm-rx">' + Object.keys(groups).map(e =>
+        `<button type="button" class="dm-rx-c${groups[e].mine ? ' mine' : ''}" data-rx="${escapeHtml(e)}">${escapeHtml(e)}${groups[e].n > 1 ? '<b>' + groups[e].n + '</b>' : ''}</button>`
+    ).join('') + '</div>';
+}
+
+function dmRxClosePicker() {
+    const p = document.getElementById('dm-rx-pick');
+    if (p) p.remove();
+    dmRxPickMid = null;
+}
+
+function dmRxOpenPicker(bubble) {
+    if (!bubble || !bubble.dataset.mid) return;
+    const mid = bubble.dataset.mid;
+    if (dmRxPickMid === mid && document.getElementById('dm-rx-pick')) return;
+    dmRxClosePicker();
+    dmRxPickMid = mid;
+    dmRxPickAt = Date.now();
+    const mine = (dmRx[mid] || []).find(r => r.user_id === currentUser.id);
+    const p = document.createElement('div');
+    p.id = 'dm-rx-pick';
+    p.className = 'dm-rx-pick';
+    p.innerHTML = DM_RX_EMOJIS.map(e =>
+        `<button type="button" class="${mine && mine.emoji === e ? 'on' : ''}" data-e="${e}">${e}</button>`).join('') +
+        '<button type="button" class="more" data-more="1" aria-label="المزيد">+</button>';
+    p.addEventListener('click', ev => {
+        if (ev.target.closest('button[data-more]')) { dmRxShowAll(p, bubble); return; }
+        const b = ev.target.closest('button[data-e]');
+        if (!b) return;
+        const m = dmRxPickMid;
+        dmRxClosePicker();
+        dmRxToggle(m, b.dataset.e);
+    });
+    document.body.appendChild(p);
+    const r = bubble.getBoundingClientRect();
+    const w = p.offsetWidth, h = p.offsetHeight;
+    let top = r.top - h - 6;
+    if (top < 8) top = Math.min(r.bottom + 6, window.innerHeight - h - 8);
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    p.style.top = top + 'px';
+    p.style.left = left + 'px';
+}
+
+function dmRxShowAll(p, bubble) {
+    p.classList.add('full');
+    p.innerHTML = '<div class="dm-rx-tabs">' + DM_RX_ALL_PARSED.map((c, i) =>
+        `<button type="button" data-tab="${i}" class="${i === 0 ? 'on' : ''}">${c[0]}</button>`).join('') +
+        '</div><div class="dm-rx-grid"></div>';
+    const grid = p.querySelector('.dm-rx-grid');
+    const fill = i => {
+        grid.innerHTML = DM_RX_ALL_PARSED[i][1].map(e => `<button type="button" data-e="${e}">${e}</button>`).join('');
+        grid.scrollTop = 0;
+        p.querySelectorAll('.dm-rx-tabs button').forEach(b => b.classList.toggle('on', Number(b.dataset.tab) === i));
+    };
+    fill(0);
+    p.onclick = ev => {
+        const t = ev.target.closest('button[data-tab]');
+        if (t) { fill(Number(t.dataset.tab)); return; }
+        const b = ev.target.closest('button[data-e]');
+        if (!b) return;
+        const m = dmRxPickMid;
+        dmRxClosePicker();
+        dmRxToggle(m, b.dataset.e);
+    };
+    const r = bubble.getBoundingClientRect();
+    const w = p.offsetWidth, h = p.offsetHeight;
+    let top = r.top - h - 6;
+    if (top < 8) top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8));
+    let left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    p.style.top = top + 'px';
+    p.style.left = left + 'px';
+}
+
+async function dmRxToggle(mid, emoji) {
+    if (!mid || !currentUser) return;
+    dmSelReset();
+    const me = currentUser.id;
+    const list = dmRx[mid] || [];
+    const mine = list.find(r => r.user_id === me);
+    // تحديث فوري على الشاشة
+    if (mine && mine.emoji === emoji) dmRx[mid] = list.filter(r => r.user_id !== me);
+    else dmRx[mid] = list.filter(r => r.user_id !== me).concat([{ user_id: me, emoji }]);
+    dmRxSig += '~';
+    dmRenderKey = '';
+    try {
+        let res;
+        if (mine && mine.emoji === emoji) {
+            res = await supabaseClient.from('message_reactions').delete().eq('message_id', mid).eq('user_id', me);
+        } else {
+            res = await supabaseClient.from('message_reactions').upsert(
+                { message_id: mid, user_id: me, emoji }, { onConflict: 'message_id,user_id' });
+        }
+        if (res.error) throw res.error;
+    } catch (err) {
+        console.error('Reaction Error:', err);
+        showToast('الريأكشن ماتحفظش، جرب تاني', 'error');
+    }
+    dmRenderKey = '';
+    refreshChat(false);
+}
+
+function dmRxBind(box) {
+    if (box.dataset.rxBound) return;
+    box.dataset.rxBound = '1';
+    let sx = 0, sy = 0, fired = false, lastLong = 0;
+    const clear = () => { if (dmRxTimer) clearTimeout(dmRxTimer); dmRxTimer = null; };
+    // ضغطة مطولة: أول مرة تدخل وضع التحديد (مع الريأكشنات فوق الرسالة)، وبعد كده بتحدد/تلغي الرسالة
+    const longAct = b => { lastLong = Date.now(); dmSelLong(b); };
+    box.addEventListener('pointerdown', ev => {
+        fired = false;
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (!b || ev.target.closest('.dm-rx-c') || ev.button > 0) return;
+        if (ev.target.closest('.vp') && !dmSelCount()) return;
+        sx = ev.clientX; sy = ev.clientY;
+        clear();
+        dmRxTimer = setTimeout(() => { dmRxTimer = null; fired = true; longAct(b); }, 420);
+    });
+    box.addEventListener('pointermove', ev => {
+        if (dmRxTimer && (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10)) clear();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => box.addEventListener(t, clear));
+    box.addEventListener('scroll', () => { clear(); if (Date.now() - dmRxPickAt > 900) dmRxClosePicker(); }, { passive: true });
+    box.addEventListener('contextmenu', ev => {
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (!b) return;
+        ev.preventDefault();
+        clear();
+        if (Date.now() - lastLong < 1000) return; // نفس الضغطة المطولة (أندرويد بيبعت contextmenu كمان)
+        longAct(b);
+    });
+    box.addEventListener('dblclick', ev => {
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (b && !dmSelCount() && !ev.target.closest('.vp') && !ev.target.closest('.dm-rx-c')) longAct(b);
+    });
+    // في وضع التحديد: الضغطة العادية على أي رسالة بتحددها/تلغي تحديدها (حتى الصوتيات والريأكشنات)
+    box.addEventListener('click', ev => {
+        if (fired) { fired = false; ev.stopPropagation(); ev.preventDefault(); return; }
+        if (!dmSelCount()) return;
+        const b = ev.target.closest('.dm-b[data-mid]');
+        if (!b) return;
+        ev.stopPropagation();
+        ev.preventDefault();
+        dmSelToggle(b.dataset.mid);
+    }, true);
+    box.addEventListener('click', ev => {
+        const c = ev.target.closest('.dm-rx-c');
+        if (!c) return;
+        const b = c.closest('.dm-b[data-mid]');
+        if (b) dmRxToggle(b.dataset.mid, c.dataset.rx);
+    });
+}
+
+// ==========================================
+// وضع التحديد زي واتساب: ضغطة مطولة تحدد الرسالة، والشريط اللي فوق بيتحول لشريط تحديد (إغلاق + العدد + سلة)
+// ==========================================
+let dmSel = {};
+
+function dmSelCount() { return Object.keys(dmSel).length; }
+
+function dmSelUI() {
+    const n = dmSelCount();
+    const rbtn = dmEl('dm-sel-reply');
+    if (rbtn) rbtn.classList.toggle('hidden', n !== 1);
+    const body = dmEl('dm-body');
+    const bar = dmEl('dm-selbar');
+    if (n === 0) {
+        if (body) body.classList.remove('selecting');
+        if (bar) bar.classList.add('hidden');
+        document.querySelectorAll('#dm-msgs .dm-b.sel').forEach(x => x.classList.remove('sel'));
+        return;
+    }
+    if (body) body.classList.add('selecting');
+    if (bar) bar.classList.remove('hidden');
+    const t = dmEl('dm-sel-n');
+    if (t) t.textContent = String(n);
+    document.querySelectorAll('#dm-msgs .dm-b[data-mid]').forEach(x => x.classList.toggle('sel', !!dmSel[x.dataset.mid]));
+}
+
+// خروج من وضع التحديد (من X أو زرار الرجوع أو لما نقفل الشات)
+function dmSelReset() {
+    const had = dmSelCount() > 0;
+    dmSel = {};
+    dmRxClosePicker();
+    dmSelUI();
+    liftrBackPop('dm-sel');
+    return had;
+}
+
+function dmSelToggle(mid) {
+    const k = String(mid);
+    if (dmSel[k]) delete dmSel[k]; else dmSel[k] = true;
+    if (dmSelCount() === 0) { dmSelReset(); return; }
+    if (dmSelCount() > 1) dmRxClosePicker();
+    dmSelUI();
+}
+
+function dmSelLong(b) {
+    if (!b || !b.dataset.mid) return;
+    if (dmSelCount()) { dmSelToggle(b.dataset.mid); return; }
+    dmSel[String(b.dataset.mid)] = true;
+    liftrBackPush('dm-sel', dmSelReset);
+    dmSelUI();
+    dmRxOpenPicker(b); // الريأكشنات السريعة فوق الرسالة (رسالة واحدة بس)
+}
+
+// بعد كل تحديث للشات: نشيل من التحديد أي رسالة اتحذفت، ونرجّع شكل التحديد
+function dmSelApply(msgs) {
+    if (!dmSelCount()) return;
+    const live = {};
+    msgs.forEach(m => { if (!m.deleted_for_everyone_at) live[String(m.id)] = true; });
+    Object.keys(dmSel).forEach(k => { if (!live[k]) delete dmSel[k]; });
+    if (dmSelCount() === 0) dmSelReset(); else dmSelUI();
+}
+
+document.addEventListener('pointerdown', ev => {
+    if (dmRxPickMid && !ev.target.closest('#dm-rx-pick')) dmRxClosePicker();
+}, true);
+
+// ==========================================
+// حذف الرسايل زي واتساب (حذف لدي / حذف للجميع خلال مدة محددة)
+// ==========================================
+function dmDelCloseSheet() {
+    const w = document.getElementById('dm-del-wrap');
+    if (w) w.remove();
+}
+
+function dmAskDelete() {
+    if (!currentUser) return;
+    const msgs = Object.keys(dmSel)
+        .map(k => (dmLastRaw || []).find(x => String(x.id) === k))
+        .filter(x => x && !x.deleted_for_everyone_at);
+    if (!msgs.length) { dmSelReset(); return; }
+    dmDelCloseSheet();
+    const winMs = DM_DELETE_WINDOW_H * 3600 * 1000;
+    // "حذف للجميع" بس لو كل المحدد رسايلك وفي المدة المسموحة
+    const within = msgs.every(x => x.sender_id === currentUser.id && (Date.now() - dmTs(x.created_at)) <= winMs);
+    const wrap = document.createElement('div');
+    wrap.id = 'dm-del-wrap';
+    wrap.className = 'dm-del-wrap';
+    wrap.innerHTML = `<div class="dm-del-sheet" role="dialog" aria-label="حذف الرسالة">
+        <div class="dm-del-title">${msgs.length > 1 ? 'تحذف ' + msgs.length + ' رسايل؟' : 'تحذف الرسالة؟'}</div>
+        ${within ? '<button type="button" class="r" data-a="all">حذف للجميع</button>' : ''}
+        <button type="button" data-a="me">حذف لدي</button>
+        <button type="button" class="c" data-a="x">إلغاء</button>
+    </div>`;
+    wrap.addEventListener('click', ev => {
+        if (ev.target === wrap) { dmDelCloseSheet(); return; }
+        const b = ev.target.closest('button[data-a]');
+        if (!b) return;
+        const a = b.dataset.a;
+        dmDelCloseSheet();
+        if (a === 'all') { dmSelReset(); dmDeleteForEveryone(msgs); }
+        else if (a === 'me') { dmSelReset(); dmDeleteForMe(msgs); }
+    });
+    document.body.appendChild(wrap);
+}
+
+async function dmDeleteForMe(msgs) {
+    if (!currentUser || !msgs || !msgs.length) return;
+    const ids = msgs.map(x => x.id);
+    ids.forEach(i => { dmHiddenIds[String(i)] = true; });
+    dmRenderKey = '';
+    try {
+        const { error } = await supabaseClient.from('dm_hidden_messages').upsert(
+            ids.map(i => ({ message_id: i, user_id: currentUser.id })), { onConflict: 'message_id,user_id' });
+        if (error) throw error;
+        showToast(ids.length > 1 ? 'اتحذفت الرسايل عندك' : 'اتحذفت الرسالة عندك', 'info');
+    } catch (err) {
+        console.error('Delete For Me Error:', err);
+        ids.forEach(i => { delete dmHiddenIds[String(i)]; });
+        dmRenderKey = '';
+        const m = String((err && err.message) || '');
+        if (m.indexOf('dm_hidden_messages') !== -1) showToast('الحذف محتاج تشغّل ملف الـ SQL الجديد الأول', 'error');
+        else showToast('مش قادر أحذف، جرب تاني', 'error');
+    }
+    refreshChat(false);
+}
+
+async function dmDeleteForEveryone(msgs) {
+    if (!currentUser || !msgs || !msgs.length) return;
+    const mineOnly = msgs.filter(x => x.sender_id === currentUser.id);
+    let okCount = 0;
+    let firstErr = '';
+    const files = [];
+    for (const msg of mineOnly) {
+        try {
+            const { error } = await supabaseClient.rpc('dm_delete_for_everyone', { p_message_id: msg.id });
+            if (error) throw error;
+            okCount++;
+            if (msg.voice_path) files.push(msg.voice_path);
+        } catch (err) {
+            console.error('Delete For All Error:', err);
+            if (!firstErr) firstErr = String((err && err.message) || 'err');
+        }
+    }
+    if (files.length) {
+        // مسح الملفات الصوتية من التخزين (لو المسح فشل الملف بيفضل يتيم في التخزين من غير ما يظهر لأي حد)
+        try { await supabaseClient.storage.from('dm-voice').remove(files); } catch (e) { /* تجاهل */ }
+    }
+    if (!firstErr) {
+        showToast(okCount > 1 ? 'اتحذفت الرسايل للجميع' : 'اتحذفت الرسالة للجميع', 'info');
+    } else if (firstErr.indexOf('dm_delete_for_everyone') !== -1) showToast('الحذف للجميع محتاج تشغّل ملف الـ SQL الجديد الأول', 'error');
+    else if (firstErr.indexOf('window_expired') !== -1) showToast('عدّى وقت الحذف للجميع. تقدر تحذفها ليك بس', 'error');
+    else if (firstErr.indexOf('only_sender') !== -1) showToast('تقدر تحذف للجميع رسايلك انت بس', 'error');
+    else showToast('مش قادر أحذف الرسالة، جرب تاني', 'error');
+    dmRenderKey = '';
+    refreshChat(false);
 }
