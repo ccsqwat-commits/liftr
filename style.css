@@ -2545,3 +2545,29 @@ body { overflow-x: clip; }
 .mf-card.focus.tight .mg-sec em { display: none; }
 .mf-card.focus.tight .mg-head span { display: none; }
 .mf-card.focus.tight .mg-sec { padding: 3px 0; }
+
+/* ---------- انتقال سلس بين خطوات تسجيل الرقم ---------- */
+.pr-progress .dot { position: relative; overflow: hidden; background: var(--bg-card-hover); }
+.pr-progress .dot.done, .pr-progress .dot.active { background: var(--bg-card-hover); }
+.pr-progress .dot::after { content: ""; position: absolute; inset: 0; background: var(--accent-red); border-radius: 2px; transform: scaleX(0); transform-origin: right center; transition: transform .5s cubic-bezier(.65,.05,.25,1), opacity .4s ease; }
+.pr-progress .dot.done::after { transform: scaleX(1); }
+.pr-progress .dot.active::after { transform: scaleX(1); opacity: .6; }
+.pr-progress .dot.done::after { opacity: 1; }
+.pr-step.pr-out-fwd { animation: prOutFwd .17s ease-in both; }
+.pr-step.pr-out-back { animation: prOutBack .17s ease-in both; }
+.pr-step.pr-in-fwd { animation: prInFwd .34s cubic-bezier(.2,.8,.2,1) both; }
+.pr-step.pr-in-back { animation: prInBack .34s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes prOutFwd { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes prOutBack { to { opacity: 0; transform: translateX(28px); } }
+@keyframes prInFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes prInBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.pr-t-in { animation: prTitleIn .35s ease both; }
+@keyframes prTitleIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pr-progress .dot::after, .pr-step, .pr-t-in { transition: none !important; animation: none !important; } }
+
+/* ---------- انتقال التابات (الشريط السفلي) أبطأ وأوضح ---------- */
+.animated-tab.slide-from-left { animation: tabFromLeft .5s cubic-bezier(.16,1,.3,1) both; }
+.animated-tab.slide-from-right { animation: tabFromRight .5s cubic-bezier(.16,1,.3,1) both; }
+@keyframes tabFromLeft { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+@keyframes tabFromRight { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .animated-tab, .animated-tab.slide-from-left, .animated-tab.slide-from-right, .nav-link, .nav-link::before, .nav-icon { animation: none !important; transition: none !important; } }
