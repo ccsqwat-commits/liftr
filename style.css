@@ -1831,13 +1831,13 @@ body.dirA { --font-num: 'Oswald', 'Inter', sans-serif; }
 .dirA .seg-tab.active { border-bottom-width: 3px; }
 
 /* الشعار الكبير */
-.app-header { height: calc(60px + env(safe-area-inset-top)); }
+.app-header { height: calc(68px + env(safe-area-inset-top)); }
 .brand-logo { height: 52px; width: auto; max-width: none; }
 .auth-logo { height: 96px; width: auto; max-width: 86%; }
 .auth-logo, .brand-logo { display: block; }
 .auth-container .auth-logo { margin: 0 auto; }
-.brand-logo { height: 36px; }
-.auth-logo { height: 72px; }
+.brand-logo { height: 58px; max-width: 170px; }
+.auth-logo { height: 110px; }
 /* ===== podium V1: منصة بكتل ورقم كبير ===== */
 body.pV1 .podium-container { align-items: flex-end; gap: 6px; }
 body.pV1 .podium-card { border-radius: 14px 14px 0 0; border: 1px solid var(--border); border-bottom: 0; background: var(--bg-card); padding: 16px 6px 0; }
@@ -2057,6 +2057,378 @@ body.pV1 .podium-card.rank-1 { padding-top: 52px; min-height: 268px; }
 .dm-b.voice .vt i{display:block;height:100%;width:0;background:#fff}
 .dm-b.th.voice .vt i{background:var(--accent-red)}
 .dm-b.voice .vd{font-size:12px;font-variant-numeric:tabular-nums;opacity:.9}
+
+/* ==========================================================================
+   شاشة الدخول الجديدة (تصميم المستخدم - نوفمبر 2026)
+   ========================================================================== */
+.auth-container {
+    --auth-bg-image: url("login-bg.png");
+    background-color: #040406;
+    background-image:
+        linear-gradient(180deg, rgba(4,4,7,.24) 0%, rgba(4,4,7,.50) 42%, rgba(3,3,5,.86) 100%),
+        var(--auth-bg-image);
+    background-size: cover, cover;
+    background-position: top center, top center;
+    background-repeat: no-repeat, no-repeat;
+    justify-content: flex-start;
+    padding: calc(20px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.auth-brand {
+    margin: 5.5vh 0 22px;
+}
+.auth-logo {
+    height: auto;
+    width: min(300px, 78%);
+    max-width: none;
+    filter: drop-shadow(0 6px 24px rgba(0,0,0,.6));
+}
+.auth-logo-text { font-size: 44px; }
+.auth-tagline {
+    font-family: var(--font-en);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 4.5px;
+    color: rgba(235,235,240,.82);
+    margin-top: 10px;
+}
+.auth-tagline::after {
+    content: '';
+    display: block;
+    width: 58px;
+    height: 4px;
+    border-radius: 3px;
+    margin: 12px auto 0;
+    background: var(--accent-red);
+    box-shadow: 0 0 14px rgba(240,31,50,.7);
+}
+
+.auth-card {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    background: linear-gradient(180deg, rgba(17,17,22,.88) 0%, rgba(10,10,14,.92) 100%);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 20px;
+    padding: 18px 18px 14px;
+    box-shadow:
+        0 0 55px rgba(240,31,50,.22),
+        0 24px 60px rgba(0,0,0,.55);
+}
+.auth-card::before,
+.auth-card::after {
+    content: '';
+    position: absolute;
+    width: 46px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent-red);
+    box-shadow: 0 0 12px rgba(240,31,50,.9), 0 0 26px rgba(240,31,50,.45);
+    z-index: 2;
+}
+.auth-card::before { top: 0; left: 0; transform: translate(-42%,-50%) rotate(-45deg); }
+.auth-card::after { bottom: 0; right: 0; transform: translate(42%,50%) rotate(-45deg); }
+
+.auth-card h2 {
+    font-size: 26px;
+    font-weight: 800;
+    margin: 0 0 4px;
+}
+.auth-subtitle {
+    font-size: 13px;
+    color: var(--text-sub);
+    text-align: center;
+    margin: 0 0 14px;
+}
+.auth-card:has(#signup-fields:not([style*="none"])) .auth-subtitle { display: none; }
+
+.auth-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(0,0,0,.38);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 13px;
+    padding: 7px 14px 8px;
+    margin-bottom: 11px;
+    transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.auth-field:focus-within {
+    border-color: rgba(240,31,50,.65);
+    box-shadow: 0 0 0 3px rgba(240,31,50,.14);
+}
+.af-body { flex: 1; min-width: 0; }
+.af-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #9BA0A8;
+    margin: 0 0 1px;
+    text-align: right;
+}
+.af-input {
+    display: block;
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 0;
+    color: var(--text-main);
+    font-size: 14.5px;
+    font-weight: 500;
+    text-align: right;
+    font-family: var(--font-ar);
+}
+.af-input::placeholder { color: #6E737C; font-weight: 400; }
+.af-icon { color: #7C828C; flex: none; display: flex; }
+.af-eye {
+    color: #7C828C;
+    flex: none;
+    display: flex;
+    padding: 4px;
+    margin: -4px;
+}
+.af-eye:active { color: var(--text-main); }
+.af-eye .eye-open { display: none; }
+.af-eye.on .eye-open { display: block; }
+.af-eye.on .eye-closed { display: none; }
+
+#signup-fields .auth-field:last-child { margin-bottom: 0; }
+#signup-fields { margin-bottom: 0; }
+#signup-fields .auth-field:first-child { margin-top: 0; }
+
+#forgot-pass-row {
+    margin: 0 0 12px;
+    text-align: right;
+}
+#forgot-pass-row a {
+    color: var(--accent-red);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+#forgot-pass-row a::before {
+    content: '\2039';
+    margin-inline-end: 5px;
+    font-weight: 700;
+}
+
+.auth-card .btn-primary-block.auth-submit {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 50px;
+    margin: 2px 0 0;
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    background:
+        linear-gradient(115deg, transparent 3%, rgba(255,255,255,.20) 6%, rgba(255,255,255,.20) 9%, transparent 12%),
+        linear-gradient(115deg, transparent 13%, rgba(255,255,255,.13) 16%, rgba(255,255,255,.13) 21%, transparent 24%),
+        linear-gradient(135deg, #F02034 0%, #C3131F 55%, #A00E1A 100%);
+    box-shadow: 0 8px 26px rgba(224,18,32,.38), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.auth-card .btn-primary-block.auth-submit::after {
+    content: '\2192';
+    font-size: 19px;
+    font-weight: 700;
+    margin-inline-start: 9px;
+    line-height: 1;
+}
+.auth-card .btn-primary-block.auth-submit:hover { background:
+        linear-gradient(115deg, transparent 3%, rgba(255,255,255,.20) 6%, rgba(255,255,255,.20) 9%, transparent 12%),
+        linear-gradient(115deg, transparent 13%, rgba(255,255,255,.13) 16%, rgba(255,255,255,.13) 21%, transparent 24%),
+        linear-gradient(135deg, #FF2B40 0%, #D1171F 55%, #AE101C 100%); }
+.auth-card .btn-primary-block.auth-submit:active { transform: scale(.985); }
+
+.auth-card .auth-divider {
+    margin: 11px 0;
+    font-size: 12px;
+    color: #787D86;
+}
+.auth-card .auth-divider::before,
+.auth-card .auth-divider::after { background: rgba(255,255,255,.09); width: 42%; }
+
+.auth-card .btn-google {
+    background: rgba(255,255,255,.05);
+    color: #F2F3F5;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    height: 50px;
+    padding: 0 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+    margin-top: 0;
+}
+.auth-card .btn-google:active { background: rgba(255,255,255,.09); }
+
+.auth-card .auth-switch-text {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #9BA0A8;
+}
+.auth-card .auth-switch-text a { color: var(--accent-red); font-weight: 700; }
+
+.auth-foot {
+    margin-top: 26px;
+    width: 100%;
+    text-align: center;
+}
+.auth-foot-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: var(--font-en);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 2.8px;
+    color: rgba(230,230,236,.42);
+    margin: 0;
+}
+.auth-foot-line::before,
+.auth-foot-line::after {
+    content: '';
+    width: 30px;
+    height: 1px;
+    background: rgba(255,255,255,.14);
+}
+.auth-watermark {
+    width: min(320px, 84%);
+    margin: 8px auto 0;
+    display: block;
+    opacity: .13;
+}
+
+/* ===== Login inputs: dark, transparent, white text (incl. autofill) ===== */
+:root { color-scheme: dark; }
+.auth-card .af-input,
+.auth-card .af-input:focus,
+.auth-card .af-input:active,
+.auth-card .af-input:hover {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: #F2F3F5 !important;
+    -webkit-text-fill-color: #F2F3F5;
+    caret-color: #F2F3F5;
+    color-scheme: dark;
+    box-shadow: none;
+    border-radius: 0;
+}
+.auth-card .af-input:-webkit-autofill,
+.auth-card .af-input:-webkit-autofill:hover,
+.auth-card .af-input:-webkit-autofill:focus,
+.auth-card .af-input:-webkit-autofill:active {
+    -webkit-text-fill-color: #F2F3F5 !important;
+    caret-color: #F2F3F5;
+    -webkit-box-shadow: 0 0 0 1000px #0B0C12 inset !important;
+    box-shadow: 0 0 0 1000px #0B0C12 inset !important;
+    background-clip: content-box !important;
+    transition: background-color 99999s ease-in-out 0s;
+}
+.auth-card .af-input:autofill {
+    -webkit-text-fill-color: #F2F3F5 !important;
+    box-shadow: 0 0 0 1000px #0B0C12 inset !important;
+    background-color: #0B0C12 !important;
+    color: #F2F3F5 !important;
+}
+
+
+/* انتقال سلس بين التابات (transform + opacity فقط) */
+body { overflow-x: clip; }
+.animated-tab.slide-from-left  { animation: tabInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
+.animated-tab.slide-from-right { animation: tabInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
+@keyframes tabInLeft  { from { opacity: 0; transform: translate3d(-28px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes tabInRight { from { opacity: 0; transform: translate3d(28px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+    .animated-tab, .animated-tab.slide-from-left, .animated-tab.slide-from-right { animation: none; }
+}
+
+/* ريأكشنات الشات */
+.dm-b[data-mid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;position:relative}
+.dm-rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.dm-rx-c{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.28);color:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+.dm-b.th .dm-rx-c{background:rgba(255,255,255,.06);border-color:var(--border)}
+.dm-rx-c b{font-size:11px;font-weight:800}
+.dm-rx-c.mine{border-color:var(--accent-red);box-shadow:0 0 0 1px var(--accent-red) inset}
+.dm-rx-pick{position:fixed;z-index:100000;display:flex;direction:ltr;gap:2px;padding:6px 8px;border-radius:26px;background:var(--bg-card,#1b1b1b);border:1px solid var(--border,#333);box-shadow:0 6px 24px rgba(0,0,0,.55);animation:dmRxPop .14s ease-out}
+.dm-rx-pick button{width:38px;height:38px;border:0;border-radius:50%;background:transparent;font-size:23px;line-height:1;cursor:pointer;padding:0}
+.dm-rx-pick button:active{transform:scale(1.25)}
+.dm-rx-pick button.on{background:rgba(255,255,255,.14)}
+@keyframes dmRxPop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+
+.dm-rx-pick button.more{font-size:22px;font-weight:700;color:var(--text-muted,#aaa);background:rgba(255,255,255,.08)}
+.dm-rx-pick.full{flex-direction:column;border-radius:18px;width:min(320px,calc(100vw - 16px));padding:6px}
+.dm-rx-tabs{display:flex;justify-content:space-around;border-bottom:1px solid var(--border,#333);padding-bottom:4px;margin-bottom:4px}
+.dm-rx-tabs button{width:40px;height:34px;font-size:19px;border-radius:10px}
+.dm-rx-tabs button.on{background:rgba(255,255,255,.14)}
+.dm-rx-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;max-height:min(240px,38vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dm-rx-grid button{width:100%;height:38px;font-size:22px}
+
+/* ==========================================
+   حذف رسايل الشات (واتساب ستايل)
+   ========================================== */
+.dm-b.del{opacity:.7;font-style:italic;background:transparent;border:1px dashed var(--border);color:var(--text-muted)}
+.dm-b.del.me{background:rgba(230,28,36,.12);border-color:var(--border-accent);color:#ffb3b8}
+.dm-b.del .dm-del-t{display:inline-flex;align-items:center;gap:6px}
+.dm-del-wrap{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;animation:dmRxPop .16s ease-out}
+.dm-del-sheet{width:min(360px,100%);background:var(--bg-card);border:1px solid var(--border);border-bottom:0;border-radius:18px 18px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.dm-del-title{text-align:center;color:var(--text-muted);font-size:13px;padding:2px 0 4px}
+.dm-del-sheet button{border:0;border-radius:12px;background:rgba(255,255,255,.06);color:#fff;padding:13px;font-size:15px;font-family:inherit;cursor:pointer}
+.dm-del-sheet button:active{transform:scale(.98)}
+.dm-del-sheet button.r{color:#ff5a5a;font-weight:800}
+.dm-del-sheet button.c{background:transparent;color:var(--text-muted)}
+/* وضع التحديد زي واتساب */
+.dm-selbar.hidden{display:none}
+.dm-body.selecting .dm-head.chat{display:none}
+.dm-selbar{background:var(--bg-card);gap:12px}
+.dm-selbar .dm-icon-btn{background:none;border:0}
+.dm-sel-n{flex:1;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.dm-selbar .dm-sel-del{color:#fff}
+.dm-b.sel{box-shadow:0 0 0 3px rgba(255,255,255,.85);filter:brightness(1.12)}
+.dm-b.sel::after{content:"✓";position:absolute;top:-8px;inset-inline-start:-8px;width:20px;height:20px;border-radius:50%;background:#25d366;color:#fff;font-size:12px;font-weight:800;font-style:normal;display:flex;align-items:center;justify-content:center;line-height:1}
+
+
+/* منع نط الصفحة عند المتابعة */
+#user-profile-body, #user-profile-modal .modal-card, #user-profile-modal { overflow-anchor: none; }
+#follow-btn-area { min-height: 46px; }
+#msg-btn-area { min-height: 46px; }
+#follow-btn-area .btn-follow-toggle, #follow-btn-area .btn-primary-block { min-height: 46px; box-sizing: border-box; }
+
+
+/* ===== الرد على رسالة (زي واتساب) ===== */
+.dm-b[data-mid]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.dm-q{display:block;margin:-3px -5px 6px;padding:6px 10px;border-radius:9px;border-inline-start:3px solid var(--accent-red);background:rgba(255,255,255,.06);font-size:12px;line-height:1.45;cursor:pointer;white-space:normal;overflow:hidden}
+.dm-q b{display:block;font-size:11px;font-weight:800;color:var(--accent-red)}
+.dm-q span{display:block;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.dm-b.me .dm-q{background:rgba(0,0,0,.25);border-inline-start-color:#fff}
+.dm-b.me .dm-q b{color:#fff}
+.dm-b.me .dm-q span{color:rgba(255,255,255,.85)}
+.dm-q.old span{font-style:italic}
+.dm-replybar{display:flex;align-items:center;gap:10px;margin:0;padding:8px 12px;background:var(--bg-main);border-top:1px solid var(--border);flex:none}
+.dm-replybar .rb-t{flex:1;min-width:0;padding:7px 11px;border-radius:12px;background:var(--bg-card);border-inline-start:3px solid var(--accent-red)}
+.dm-replybar .rb-t b{display:block;font-size:12px;font-weight:800;color:var(--accent-red)}
+.dm-replybar .rb-t span{display:block;font-size:12px;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-replybar .rb-x{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-sub);padding:0}
+.dm-replybar .rb-x svg{width:20px;height:20px}
+.dm-swipe-ic{position:absolute;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--bg-card-hover,#1C1F2B);color:var(--text-main);display:flex;align-items:center;justify-content:center;opacity:.55;transform:scale(.8);transition:opacity .12s,transform .12s;pointer-events:none}
+.dm-swipe-ic svg{width:18px;height:18px}
+.dm-swipe-ic.l{right:100%;margin-right:8px}
+.dm-swipe-ic.r{left:100%;margin-left:8px}
+.dm-swipe-ic.go{opacity:1;transform:scale(1);background:var(--accent-red);color:#fff}
+.dm-b.dm-flash{animation:dmFlash 1.4s ease-out}
+@keyframes dmFlash{0%,35%{box-shadow:0 0 0 3px rgba(240,32,61,.85)}100%{box-shadow:0 0 0 3px rgba(240,32,61,0)}}
 
 /* ---------- اختيار التمرين بالجسم ---------- */
 .pr-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
