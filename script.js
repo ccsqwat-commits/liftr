@@ -1746,9 +1746,26 @@ function pickPrExercise(id) {
     document.querySelectorAll('#pr-ex-grid .pr-ex').forEach(b => b.classList.toggle('active', b.dataset.id === String(id)));
 }
 
-function goPrStep(n) {
-    prStep = n;
-    document.querySelectorAll('#tab-record .pr-step').forEach(p => p.classList.toggle('hidden', Number(p.dataset.step) !== n));
+let prStepTimer = null;
+function goPrStep(n, dir) {
+    // dir: 'fwd' (التالي) أو 'back' (رجوع) = بانتقال سلس. من غير dir = فوري (ريسيت)
+    const steps = document.querySelectorAll('#tab-record .pr-step');
+    const prevEl = Array.from(steps).find(p => !p.classList.contains('hidden'));
+    const target = Array.from(steps).find(p => Number(p.dataset.step) === n);
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animate = !!dir && !reduce && prevEl && target && prevEl !== target;
+    if (prStepTimer) { clearTimeout(prStepTimer); prStepTimer = null; }
+    steps.forEach(p => p.classList.remove('pr-out-fwd', 'pr-out-back', 'pr-in-fwd', 'pr-in-back'));
+    const apply = () => {
+        prStep = n;
+        steps.forEach(p => p.classList.toggle('hidden', Number(p.dataset.step) !== n));
+        if (n === 4) fillPrReview();
+        if (animate && target) {
+            void target.offsetWidth;
+            target.classList.add(dir === 'back' ? 'pr-in-back' : 'pr-in-fwd');
+            setTimeout(() => target.classList.remove('pr-in-fwd', 'pr-in-back'), 400);
+        }
+    };
     const total = 4;
     document.querySelectorAll('#pr-progress .dot').forEach((d, i) => {
         d.classList.toggle('done', i + 1 < n);
@@ -1761,7 +1778,14 @@ function goPrStep(n) {
     if (prog) prog.classList.toggle('hidden', n > total);
     if (t) t.textContent = titles[n] || '';
     if (c) c.textContent = n <= total ? `خطوة ${n} من ${total}` : '';
-    if (n === 4) fillPrReview();
+    if (animate) {
+        [t, c].forEach(el => { if (el) { el.classList.remove('pr-t-in'); void el.offsetWidth; el.classList.add('pr-t-in'); } });
+        prevEl.classList.add(dir === 'back' ? 'pr-out-back' : 'pr-out-fwd');
+        prStepTimer = setTimeout(() => { prStepTimer = null; apply(); }, 170);
+        prStep = n;
+    } else {
+        apply();
+    }
 }
 
 function nextPrStep() {
@@ -1779,11 +1803,11 @@ function nextPrStep() {
         const f = document.getElementById('video-upload-input');
         if (!f.files || f.files.length === 0) return showToast('اختار فيديو الإثبات الأول', 'error');
     }
-    goPrStep(Math.min(4, prStep + 1));
+    goPrStep(Math.min(4, prStep + 1), 'fwd');
 }
 
 function prevPrStep() {
-    goPrStep(Math.max(1, prStep - 1));
+    goPrStep(Math.max(1, prStep - 1), 'back');
 }
 
 function fillPrReview() {
@@ -1798,7 +1822,11 @@ function fillPrReview() {
 }
 
 function showPrDone() {
-    document.querySelectorAll('#tab-record .pr-step').forEach(p => p.classList.toggle('hidden', p.dataset.step !== 'done'));
+    document.querySelectorAll('#tab-record .pr-step').forEach(p => {
+        p.classList.toggle('hidden', p.dataset.step !== 'done');
+        p.classList.remove('pr-in-fwd', 'pr-in-back', 'pr-out-fwd', 'pr-out-back');
+        if (p.dataset.step === 'done') { void p.offsetWidth; p.classList.add('pr-in-fwd'); setTimeout(() => p.classList.remove('pr-in-fwd'), 400); }
+    });
     const prog = document.getElementById('pr-progress-wrap');
     if (prog) prog.classList.add('hidden');
     prStep = 5;
